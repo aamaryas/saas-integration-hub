@@ -3,7 +3,7 @@
 **Authors:** Amar Yasser, Abdallah Mohamed, Abdelrahman Ahmed  
 **Version:** 1.0  
 **Status:** Production Reference Architecture  
-**Live Production Portal:** https://saas-integration-hub-portal.vercel.app
+**Live Production Portal:** https://saas-hub-cloud.vercel.app
 
 ---
 
