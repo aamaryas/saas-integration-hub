@@ -1,29 +1,29 @@
-output "cloud_run_url" {
-  description = "Public HTTPS URL of the Cloud Run backend proxy"
-  value       = google_cloud_run_v2_service.backend.uri
+output "api_gateway_url" {
+  description = "Public HTTPS URL of the AWS HTTP API Gateway + Lambda backend proxy"
+  value       = aws_apigatewayv2_api.http_api.api_endpoint
 }
 
-output "gcs_bucket_name" {
-  description = "GCS bucket storing archived JSON payloads"
-  value       = google_storage_bucket.payload_archive.name
+output "s3_bucket_name" {
+  description = "S3 bucket storing archived JSON payloads"
+  value       = aws_s3_bucket.payload_archive.bucket
 }
 
-output "firestore_database" {
-  description = "Firestore database name"
-  value       = google_firestore_database.default.name
+output "dynamodb_table_name" {
+  description = "DynamoDB table storing execution logs"
+  value       = aws_dynamodb_table.executions.name
 }
 
-output "secret_id" {
-  description = "Secret Manager secret ID holding the n8n webhook URL"
-  value       = google_secret_manager_secret.n8n_webhook_url.secret_id
+output "secret_name" {
+  description = "Secrets Manager secret name holding the n8n webhook URL"
+  value       = aws_secretsmanager_secret.n8n_webhook_url.name
 }
 
-output "service_account_email" {
-  description = "Least-privilege Service Account email attached to Cloud Run"
-  value       = google_service_account.cloud_run_sa.email
+output "lambda_function_name" {
+  description = "AWS Lambda function name"
+  value       = aws_lambda_function.backend.function_name
 }
 
-output "monitoring_dashboard_id" {
-  description = "Cloud Monitoring Dashboard resource ID"
-  value       = google_monitoring_dashboard.saas_hub_dashboard.id
+output "cloudwatch_dashboard_name" {
+  description = "CloudWatch Dashboard name"
+  value       = aws_cloudwatch_dashboard.main.dashboard_name
 }

@@ -126,8 +126,8 @@
             <div class="field inline-field">
               <label for="webhook-mode">Target Endpoint</label>
               <select id="webhook-mode" name="webhookMode">
-                <option value="n8n-cloud" selected>n8n Cloud Production (your-instance.app.n8n.cloud)</option>
-                <option value="backend">Cloud Run Backend Proxy (/api/trigger)</option>
+                <option value="backend" selected>AWS Lambda Backend Proxy (/api/trigger)</option>
+                <option value="n8n-cloud">n8n Cloud Direct (your-instance.app.n8n.cloud)</option>
                 <option value="n8n-local">n8n Local Test (localhost:5678)</option>
               </select>
             </div>

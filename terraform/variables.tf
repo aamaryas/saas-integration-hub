@@ -1,32 +1,28 @@
-variable "project_id" {
-  description = "Google Cloud Project ID"
+variable "aws_region" {
+  description = "AWS Region for all resources"
   type        = string
+  default     = "us-east-1"
 }
 
-variable "region" {
-  description = "Google Cloud Region for Cloud Run, GCS, and Firestore"
+variable "aws_profile" {
+  description = "AWS CLI named profile (must remain isolated from default)"
   type        = string
-  default     = "us-central1"
+  default     = "uni-hub"
 }
 
-variable "service_name" {
-  description = "Cloud Run service name"
+variable "project_prefix" {
+  description = "Resource naming prefix"
   type        = string
-  default     = "saas-hub-backend"
-}
-
-variable "container_image" {
-  description = "Container image URI in Artifact Registry or GCR for the backend proxy"
-  type        = string
+  default     = "saas-hub"
 }
 
 variable "n8n_webhook_url" {
-  description = "Production n8n webhook URL stored in Secret Manager"
+  description = "Production n8n webhook URL stored in AWS Secrets Manager"
   type        = string
   sensitive   = true
 }
 
 variable "alert_email" {
-  description = "Email address for Cloud Monitoring alert notifications"
+  description = "Email address for CloudWatch SNS alarm notifications"
   type        = string
 }

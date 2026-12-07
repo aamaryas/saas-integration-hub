@@ -2,277 +2,249 @@ terraform {
   required_version = ">= 1.5.0"
 
   required_providers {
-    google = {
-      source  = "hashicorp/google"
-      version = "~> 6.0"
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+    archive = {
+      source  = "hashicorp/archive"
+      version = "~> 2.4"
     }
   }
 }
 
-provider "google" {
-  project = var.project_id
-  region  = var.region
+provider "aws" {
+  region  = var.aws_region
+  profile = var.aws_profile
 }
 
-locals {
-  required_apis = toset([
-    "run.googleapis.com",
-    "firestore.googleapis.com",
-    "storage.googleapis.com",
-    "secretmanager.googleapis.com",
-    "monitoring.googleapis.com",
-    "iam.googleapis.com",
-    "artifactregistry.googleapis.com"
-  ])
+data "aws_caller_identity" "current" {}
+
+# 1. Amazon S3 Bucket for Payload Archiving (Private + SSE-S3)
+resource "aws_s3_bucket" "payload_archive" {
+  bucket        = "${var.project_prefix}-archive-${data.aws_caller_identity.current.account_id}"
+  force_destroy = true
 }
 
-resource "google_project_service" "apis" {
-  for_each           = local.required_apis
-  project            = var.project_id
-  service            = each.value
-  disable_on_destroy = false
+resource "aws_s3_bucket_public_access_block" "payload_archive" {
+  bucket                  = aws_s3_bucket.payload_archive.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
 }
 
-# Least-privilege Service Account for Cloud Run
-resource "google_service_account" "cloud_run_sa" {
-  account_id   = "saas-hub-run-sa"
-  display_name = "SaaS Integration Hub Cloud Run Service Account"
-  depends_on   = [google_project_service.apis]
-}
+resource "aws_s3_bucket_server_side_encryption_configuration" "payload_archive" {
+  bucket = aws_s3_bucket.payload_archive.id
 
-resource "google_project_iam_member" "firestore_user" {
-  project = var.project_id
-  role    = "roles/datastore.user"
-  member  = "serviceAccount:${google_service_account.cloud_run_sa.email}"
-}
-
-resource "google_project_iam_member" "log_writer" {
-  project = var.project_id
-  role    = "roles/logging.logWriter"
-  member  = "serviceAccount:${google_service_account.cloud_run_sa.email}"
-}
-
-# Google Cloud Storage Bucket for Payload Archiving
-resource "google_storage_bucket" "payload_archive" {
-  name                        = "${var.project_id}-saas-hub-archive"
-  location                    = var.region
-  uniform_bucket_level_access = true
-  force_destroy               = true
-
-  versioning {
-    enabled = true
-  }
-
-  depends_on = [google_project_service.apis]
-}
-
-resource "google_storage_bucket_iam_member" "archive_writer" {
-  bucket = google_storage_bucket.payload_archive.name
-  role   = "roles/storage.objectCreator"
-  member = "serviceAccount:${google_service_account.cloud_run_sa.email}"
-}
-
-# Cloud Firestore Native Database
-resource "google_firestore_database" "default" {
-  project     = var.project_id
-  name        = "(default)"
-  location_id = var.region
-  type        = "FIRESTORE_NATIVE"
-
-  depends_on = [google_project_service.apis]
-}
-
-# Secret Manager for n8n Webhook URL
-resource "google_secret_manager_secret" "n8n_webhook_url" {
-  secret_id = "saas-hub-n8n-webhook-url"
-
-  replication {
-    auto {}
-  }
-
-  depends_on = [google_project_service.apis]
-}
-
-resource "google_secret_manager_secret_version" "n8n_webhook_url_v1" {
-  secret      = google_secret_manager_secret.n8n_webhook_url.id
-  secret_data = var.n8n_webhook_url
-}
-
-resource "google_secret_manager_secret_iam_member" "secret_accessor" {
-  secret_id = google_secret_manager_secret.n8n_webhook_url.secret_id
-  role      = "roles/secretmanager.secretAccessor"
-  member    = "serviceAccount:${google_service_account.cloud_run_sa.email}"
-}
-
-# Cloud Run v2 Service with Auto-scaling (min=1, max=5)
-resource "google_cloud_run_v2_service" "backend" {
-  name     = var.service_name
-  location = var.region
-  ingress  = "INGRESS_TRAFFIC_ALL"
-
-  template {
-    service_account = google_service_account.cloud_run_sa.email
-
-    scaling {
-      min_instance_count = 1
-      max_instance_count = 5
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
     }
+  }
+}
 
-    containers {
-      image = var.container_image
+# 2. Amazon DynamoDB Table for Execution Logs (PAY_PER_REQUEST)
+resource "aws_dynamodb_table" "executions" {
+  name         = "${var.project_prefix}-executions"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "id"
 
-      ports {
-        container_port = 8080
-      }
+  attribute {
+    name = "id"
+    type = "S"
+  }
+}
 
-      env {
-        name  = "GCP_PROJECT_ID"
-        value = var.project_id
-      }
+# 3. AWS Secrets Manager Secret for n8n Webhook URL
+resource "aws_secretsmanager_secret" "n8n_webhook_url" {
+  name                    = "${var.project_prefix}/n8n-webhook-url"
+  recovery_window_in_days = 0
+}
 
-      env {
-        name  = "GCS_BUCKET_NAME"
-        value = google_storage_bucket.payload_archive.name
-      }
+resource "aws_secretsmanager_secret_version" "n8n_webhook_url" {
+  secret_id     = aws_secretsmanager_secret.n8n_webhook_url.id
+  secret_string = var.n8n_webhook_url
+}
 
-      env {
-        name  = "USE_GCP_SERVICES"
-        value = "true"
-      }
+# 4. Least-Privilege IAM Role & Policy for Lambda Backend Proxy
+data "aws_iam_policy_document" "lambda_assume" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "Service"
+      identifiers = ["lambda.amazonaws.com"]
+    }
+  }
+}
 
-      env {
-        name = "N8N_WEBHOOK_URL"
-        value_source {
-          secret_key_ref {
-            secret  = google_secret_manager_secret.n8n_webhook_url.secret_id
-            version = "latest"
-          }
+resource "aws_iam_role" "backend_lambda_role" {
+  name               = "${var.project_prefix}-lambda-role"
+  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
+}
+
+data "aws_iam_policy_document" "backend_least_privilege" {
+  statement {
+    sid       = "AllowCloudWatchLogs"
+    actions   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["arn:aws:logs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/${var.project_prefix}-backend:*"]
+  }
+
+  statement {
+    sid       = "AllowS3PayloadArchive"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.payload_archive.arn}/payloads/*"]
+  }
+
+  statement {
+    sid       = "AllowDynamoDBExecutions"
+    actions   = ["dynamodb:PutItem", "dynamodb:Scan", "dynamodb:GetItem"]
+    resources = [aws_dynamodb_table.executions.arn]
+  }
+
+  statement {
+    sid       = "AllowReadWebhookSecret"
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = [aws_secretsmanager_secret.n8n_webhook_url.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "backend_least_privilege" {
+  name   = "${var.project_prefix}-least-privilege"
+  role   = aws_iam_role.backend_lambda_role.id
+  policy = data.aws_iam_policy_document.backend_least_privilege.json
+}
+
+# 5. AWS Lambda + HTTP API Gateway v2 (Auto-Scaling Serverless Proxy)
+data "archive_file" "backend_zip" {
+  type        = "zip"
+  source_dir  = "${path.module}/../backend"
+  output_path = "${path.module}/.terraform-backend.zip"
+  excludes    = [".env", "test.js", "Dockerfile", ".dockerignore"]
+}
+
+resource "aws_lambda_function" "backend" {
+  function_name    = "${var.project_prefix}-backend"
+  role             = aws_iam_role.backend_lambda_role.arn
+  handler          = "lambda.handler"
+  runtime          = "nodejs20.x"
+  filename         = data.archive_file.backend_zip.output_path
+  source_code_hash = data.archive_file.backend_zip.output_base64sha256
+  timeout          = 30
+  memory_size      = 512
+
+  environment {
+    variables = {
+      USE_AWS_SERVICES      = "true"
+      S3_BUCKET_NAME        = aws_s3_bucket.payload_archive.bucket
+      DYNAMODB_TABLE_NAME   = aws_dynamodb_table.executions.name
+      N8N_WEBHOOK_SECRET_ID = aws_secretsmanager_secret.n8n_webhook_url.name
+      ALLOWED_ORIGIN        = "*"
+    }
+  }
+}
+
+resource "aws_apigatewayv2_api" "http_api" {
+  name          = "${var.project_prefix}-api"
+  protocol_type = "HTTP"
+
+  cors_configuration {
+    allow_origins = ["*"]
+    allow_methods = ["GET", "POST", "OPTIONS"]
+    allow_headers = ["Content-Type", "Authorization"]
+  }
+}
+
+resource "aws_apigatewayv2_integration" "lambda" {
+  api_id                 = aws_apigatewayv2_api.http_api.id
+  integration_type       = "AWS_PROXY"
+  integration_uri        = aws_lambda_function.backend.invoke_arn
+  payload_format_version = "2.0"
+}
+
+resource "aws_apigatewayv2_route" "proxy" {
+  api_id    = aws_apigatewayv2_api.http_api.id
+  route_key = "$default"
+  target    = "integrations/${aws_apigatewayv2_integration.lambda.id}"
+}
+
+resource "aws_apigatewayv2_stage" "default" {
+  api_id      = aws_apigatewayv2_api.http_api.id
+  name        = "$default"
+  auto_deploy = true
+}
+
+resource "aws_lambda_permission" "api_gw" {
+  statement_id  = "AllowExecutionFromAPIGateway"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.backend.function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_apigatewayv2_api.http_api.execution_arn}/*/*"
+}
+
+# 6. Amazon CloudWatch Dashboard & 5xx Metric Alarm
+resource "aws_sns_topic" "alerts" {
+  name = "${var.project_prefix}-alerts"
+}
+
+resource "aws_sns_topic_subscription" "email" {
+  topic_arn = aws_sns_topic.alerts.arn
+  protocol  = "email"
+  endpoint  = var.alert_email
+}
+
+resource "aws_cloudwatch_metric_alarm" "api_5xx_alarm" {
+  alarm_name          = "${var.project_prefix}-5xx-errors"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 1
+  metric_name         = "5xx"
+  namespace           = "AWS/ApiGateway"
+  period              = 300
+  statistic           = "Sum"
+  threshold           = 5
+  alarm_description   = "Triggers when HTTP API Gateway returns more than 5 5xx errors in 5 minutes."
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+
+  dimensions = {
+    ApiId = aws_apigatewayv2_api.http_api.id
+  }
+}
+
+resource "aws_cloudwatch_dashboard" "main" {
+  dashboard_name = "${var.project_prefix}-telemetry"
+  dashboard_body = jsonencode({
+    widgets = [
+      {
+        type   = "metric"
+        x      = 0
+        y      = 0
+        width  = 12
+        height = 6
+        properties = {
+          title   = "API Gateway Requests & 5xx Errors"
+          region  = var.aws_region
+          metrics = [
+            ["AWS/ApiGateway", "Count", "ApiId", aws_apigatewayv2_api.http_api.id],
+            [".", "5xx", ".", "."]
+          ]
+        }
+      },
+      {
+        type   = "metric"
+        x      = 12
+        y      = 0
+        width  = 12
+        height = 6
+        properties = {
+          title   = "Lambda Invocations, Concurrent Executions & Duration"
+          region  = var.aws_region
+          metrics = [
+            ["AWS/Lambda", "Invocations", "FunctionName", aws_lambda_function.backend.function_name],
+            [".", "ConcurrentExecutions", ".", "."],
+            [".", "Duration", ".", ".", { stat = "p95" }]
+          ]
         }
       }
-    }
-  }
-
-  depends_on = [
-    google_secret_manager_secret_version.n8n_webhook_url_v1,
-    google_secret_manager_secret_iam_member.secret_accessor,
-    google_storage_bucket_iam_member.archive_writer,
-    google_firestore_database.default
-  ]
-}
-
-resource "google_cloud_run_v2_service_iam_member" "public_invoker" {
-  project  = var.project_id
-  location = google_cloud_run_v2_service.backend.location
-  name     = google_cloud_run_v2_service.backend.name
-  role     = "roles/run.invoker"
-  member   = "allUsers"
-}
-
-# Cloud Monitoring Dashboard
-resource "google_monitoring_dashboard" "saas_hub_dashboard" {
-  dashboard_json = jsonencode({
-    displayName = "SaaS Integration Hub - Cloud Run Telemetry"
-    mosaicLayout = {
-      columns = 12
-      tiles = [
-        {
-          width  = 6
-          height = 4
-          widget = {
-            title = "Cloud Run Request Count"
-            xyChart = {
-              dataSets = [{
-                timeSeriesQuery = {
-                  timeSeriesFilter = {
-                    filter = "metric.type=\"run.googleapis.com/request_count\" resource.type=\"cloud_run_revision\" resource.label.\"service_name\"=\"${var.service_name}\""
-                    aggregation = {
-                      alignmentPeriod  = "60s"
-                      perSeriesAligner = "ALIGN_RATE"
-                    }
-                  }
-                }
-              }]
-            }
-          }
-        },
-        {
-          xPos   = 6
-          width  = 6
-          height = 4
-          widget = {
-            title = "Active Container Instance Count (Auto-Scaling)"
-            xyChart = {
-              dataSets = [{
-                timeSeriesQuery = {
-                  timeSeriesFilter = {
-                    filter = "metric.type=\"run.googleapis.com/container/instance_count\" resource.type=\"cloud_run_revision\" resource.label.\"service_name\"=\"${var.service_name}\""
-                    aggregation = {
-                      alignmentPeriod  = "60s"
-                      perSeriesAligner = "ALIGN_MAX"
-                    }
-                  }
-                }
-              }]
-            }
-          }
-        },
-        {
-          yPos   = 4
-          width  = 12
-          height = 4
-          widget = {
-            title = "Request Latency (p95)"
-            xyChart = {
-              dataSets = [{
-                timeSeriesQuery = {
-                  timeSeriesFilter = {
-                    filter = "metric.type=\"run.googleapis.com/request_latencies\" resource.type=\"cloud_run_revision\" resource.label.\"service_name\"=\"${var.service_name}\""
-                    aggregation = {
-                      alignmentPeriod    = "60s"
-                      perSeriesAligner   = "ALIGN_PERCENTILE_95"
-                      crossSeriesReducer = "REDUCE_MEAN"
-                    }
-                  }
-                }
-              }]
-            }
-          }
-        }
-      ]
-    }
+    ]
   })
-
-  depends_on = [google_project_service.apis]
-}
-
-# Cloud Monitoring Alert Policy (5xx Error Rate)
-resource "google_monitoring_notification_channel" "email_alert" {
-  display_name = "SaaS Hub Ops Email"
-  type         = "email"
-  labels = {
-    email_address = var.alert_email
-  }
-
-  depends_on = [google_project_service.apis]
-}
-
-resource "google_monitoring_alert_policy" "cloud_run_5xx_alert" {
-  display_name = "SaaS Hub Backend High 5xx Error Rate"
-  combiner     = "OR"
-
-  conditions {
-    display_name = "Cloud Run 5xx Request Count > 5 in 5m"
-    condition_threshold {
-      filter          = "metric.type=\"run.googleapis.com/request_count\" resource.type=\"cloud_run_revision\" resource.label.\"service_name\"=\"${var.service_name}\" metric.label.\"response_code_class\"=\"5xx\""
-      duration        = "60s"
-      comparison      = "COMPARISON_GT"
-      threshold_value = 5
-      aggregations {
-        alignment_period   = "300s"
-        per_series_aligner = "ALIGN_SUM"
-      }
-    }
-  }
-
-  notification_channels = [google_monitoring_notification_channel.email_alert.name]
 }

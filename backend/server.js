@@ -4,93 +4,129 @@ const crypto = require("crypto");
 const express = require("express");
 const cors = require("cors");
 
-let Firestore;
-let Storage;
-let SecretManagerServiceClient;
+let DynamoDBClient;
+let DynamoDBDocumentClient;
+let PutCommand;
+let ScanCommand;
+let S3Client;
+let PutObjectCommand;
+let SecretsManagerClient;
+let GetSecretValueCommand;
 
-function lazyLoadGcpSdks() {
-  if (!Firestore) ({ Firestore } = require("@google-cloud/firestore"));
-  if (!Storage) ({ Storage } = require("@google-cloud/storage"));
-  if (!SecretManagerServiceClient) {
-    ({ SecretManagerServiceClient } = require("@google-cloud/secret-manager"));
+function lazyLoadAwsSdks() {
+  if (!DynamoDBClient) {
+    ({ DynamoDBClient } = require("@aws-sdk/client-dynamodb"));
+    ({
+      DynamoDBDocumentClient,
+      PutCommand,
+      ScanCommand,
+    } = require("@aws-sdk/lib-dynamodb"));
+  }
+  if (!S3Client) {
+    ({ S3Client, PutObjectCommand } = require("@aws-sdk/client-s3"));
+  }
+  if (!SecretsManagerClient) {
+    ({
+      SecretsManagerClient,
+      GetSecretValueCommand,
+    } = require("@aws-sdk/client-secrets-manager"));
   }
 }
 
 /**
- * Resolves the n8n webhook URL from environment variables (injected by Cloud Run Secret Manager)
- * or directly via the Secret Manager API when N8N_WEBHOOK_SECRET_NAME is configured.
+ * Resolves the n8n webhook URL from N8N_WEBHOOK_URL env var or AWS Secrets Manager
+ * (N8N_WEBHOOK_SECRET_ID). Never hardcodes the webhook URL.
  */
 async function resolveWebhookUrl(config) {
   if (config.webhookUrl) {
     return config.webhookUrl;
   }
 
-  if (config.webhookSecretName) {
-    lazyLoadGcpSdks();
-    const client = new SecretManagerServiceClient();
-    const [version] = await client.accessSecretVersion({
-      name: config.webhookSecretName,
-    });
-    const secretValue = version.payload?.data?.toString("utf8")?.trim();
-    if (secretValue) {
-      config.webhookUrl = secretValue;
-      return secretValue;
+  if (config.webhookSecretId) {
+    lazyLoadAwsSdks();
+    const client = new SecretsManagerClient({ region: config.awsRegion });
+    const response = await client.send(
+      new GetSecretValueCommand({ SecretId: config.webhookSecretId })
+    );
+    const raw = response.SecretString ? response.SecretString.trim() : "";
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed.webhookUrl) {
+          config.webhookUrl = parsed.webhookUrl;
+          return config.webhookUrl;
+        }
+      } catch {
+        // Plain-text secret value
+      }
+      config.webhookUrl = raw;
+      return raw;
     }
   }
 
   throw new Error(
-    "N8N_WEBHOOK_URL (or N8N_WEBHOOK_SECRET_NAME) is not configured."
+    "N8N_WEBHOOK_URL or N8N_WEBHOOK_SECRET_ID is not configured."
   );
 }
 
 /**
- * Creates a storage/database adapter backed by GCP Firestore & GCS in Cloud Run,
- * or an in-memory store for local development and automated tests.
+ * Creates a persistence adapter backed by Amazon DynamoDB & Amazon S3 when
+ * USE_AWS_SERVICES=true (or running inside AWS Lambda / App Runner), or an
+ * in-memory store for local development and automated unit tests.
  */
 function createCloudStore(config) {
-  const useGcp =
-    config.useGcpServices ??
-    Boolean(process.env.K_SERVICE || process.env.USE_GCP_SERVICES === "true");
+  const useAws =
+    config.useAwsServices ??
+    Boolean(
+      process.env.AWS_LAMBDA_FUNCTION_NAME ||
+        process.env.USE_AWS_SERVICES === "true"
+    );
 
-  if (useGcp) {
-    lazyLoadGcpSdks();
-    const firestore = new Firestore({
-      projectId: config.projectId || undefined,
-    });
-    const storage = new Storage({
-      projectId: config.projectId || undefined,
-    });
+  if (useAws) {
+    lazyLoadAwsSdks();
+    const ddbClient = new DynamoDBClient({ region: config.awsRegion });
+    const docClient = DynamoDBDocumentClient.from(ddbClient);
+    const s3Client = new S3Client({ region: config.awsRegion });
 
     return {
-      mode: "gcp",
+      mode: "aws",
       async saveLog(record) {
-        await firestore
-          .collection(config.firestoreCollection)
-          .doc(record.id)
-          .set(record, { merge: true });
+        await docClient.send(
+          new PutCommand({
+            TableName: config.dynamoTableName,
+            Item: record,
+          })
+        );
       },
       async listLogs(limit = 50) {
-        const snap = await firestore
-          .collection(config.firestoreCollection)
-          .orderBy("createdAt", "desc")
-          .limit(limit)
-          .get();
-        return snap.docs.map((doc) => doc.data());
+        const res = await docClient.send(
+          new ScanCommand({
+            TableName: config.dynamoTableName,
+            Limit: limit,
+          })
+        );
+        const items = res.Items || [];
+        items.sort((a, b) =>
+          String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
+        );
+        return items.slice(0, limit);
       },
       async archivePayload(id, payload) {
-        if (!config.gcsBucketName) {
-          return { archived: false, reason: "GCS_BUCKET_NAME not set" };
+        if (!config.s3BucketName) {
+          return { archived: false, reason: "S3_BUCKET_NAME not set" };
         }
-        const datePrefix = new Date().toISOString().slice(0, 10);
-        const objectPath = `requests/${datePrefix}/${Date.now()}_${id}.json`;
-        const file = storage.bucket(config.gcsBucketName).file(objectPath);
-        await file.save(JSON.stringify(payload, null, 2), {
-          contentType: "application/json",
-          resumable: false,
-        });
+        const key = `payloads/${Date.now()}-${id}.json`;
+        await s3Client.send(
+          new PutObjectCommand({
+            Bucket: config.s3BucketName,
+            Key: key,
+            Body: JSON.stringify(payload, null, 2),
+            ContentType: "application/json",
+          })
+        );
         return {
           archived: true,
-          gcsUri: `gs://${config.gcsBucketName}/${objectPath}`,
+          s3Uri: `s3://${config.s3BucketName}/${key}`,
         };
       },
     };
@@ -113,12 +149,11 @@ function createCloudStore(config) {
       return memoryLogs.slice(0, limit);
     },
     async archivePayload(id, payload) {
-      const datePrefix = new Date().toISOString().slice(0, 10);
-      const objectPath = `requests/${datePrefix}/${Date.now()}_${id}.json`;
-      memoryArchives.push({ objectPath, payload });
+      const key = `payloads/${Date.now()}-${id}.json`;
+      memoryArchives.push({ key, payload });
       return {
         archived: true,
-        gcsUri: `local-memory://${objectPath}`,
+        s3Uri: `local-memory://${key}`,
       };
     },
   };
@@ -139,17 +174,17 @@ function validateTriggerPayload(body) {
 
 function createApp(options = {}) {
   const config = {
-    projectId: options.projectId ?? process.env.GCP_PROJECT_ID ?? "",
-    gcsBucketName: options.gcsBucketName ?? process.env.GCS_BUCKET_NAME ?? "",
-    firestoreCollection:
-      options.firestoreCollection ??
-      process.env.FIRESTORE_COLLECTION ??
-      "executions",
+    awsRegion: options.awsRegion ?? process.env.AWS_REGION ?? "us-east-1",
+    s3BucketName: options.s3BucketName ?? process.env.S3_BUCKET_NAME ?? "",
+    dynamoTableName:
+      options.dynamoTableName ??
+      process.env.DYNAMODB_TABLE_NAME ??
+      "saas-hub-executions",
     webhookUrl: options.webhookUrl ?? process.env.N8N_WEBHOOK_URL ?? "",
-    webhookSecretName:
-      options.webhookSecretName ?? process.env.N8N_WEBHOOK_SECRET_NAME ?? "",
+    webhookSecretId:
+      options.webhookSecretId ?? process.env.N8N_WEBHOOK_SECRET_ID ?? "",
     allowedOrigin: options.allowedOrigin ?? process.env.ALLOWED_ORIGIN ?? "*",
-    useGcpServices: options.useGcpServices,
+    useAwsServices: options.useAwsServices,
     fetchImpl: options.fetchImpl ?? fetch,
   };
 
@@ -158,7 +193,8 @@ function createApp(options = {}) {
 
   app.use(
     cors({
-      origin: config.allowedOrigin === "*" ? true : config.allowedOrigin.split(","),
+      origin:
+        config.allowedOrigin === "*" ? true : config.allowedOrigin.split(","),
     })
   );
   app.use(express.json({ limit: "1mb" }));
@@ -168,6 +204,7 @@ function createApp(options = {}) {
       status: "ok",
       service: "saas-integration-hub-backend",
       storageMode: store.mode,
+      region: config.awsRegion,
       timestamp: new Date().toISOString(),
     });
   });
@@ -199,7 +236,9 @@ function createApp(options = {}) {
       eventTitle: String(req.body.eventTitle).trim(),
       startTime: String(req.body.startTime).trim(),
       endTime: String(req.body.endTime).trim(),
-      description: req.body.description ? String(req.body.description).trim() : "",
+      description: req.body.description
+        ? String(req.body.description).trim()
+        : "",
     };
 
     const baseRecord = {
@@ -211,18 +250,22 @@ function createApp(options = {}) {
       status: "pending",
       calendarLink: "",
       fileLink: "",
-      gcsUri: "",
+      s3Uri: "",
       durationMs: 0,
       details: "Dispatched to n8n",
     };
 
     try {
       const [archiveResult, webhookUrl] = await Promise.all([
-        store.archivePayload(requestId, { requestId, receivedAt: baseRecord.createdAt, payload }),
+        store.archivePayload(requestId, {
+          requestId,
+          receivedAt: baseRecord.createdAt,
+          payload,
+        }),
         resolveWebhookUrl(config),
       ]);
 
-      baseRecord.gcsUri = archiveResult.gcsUri || "";
+      baseRecord.s3Uri = archiveResult.s3Uri || "";
       await store.saveLog(baseRecord);
 
       const n8nResp = await config.fetchImpl(webhookUrl, {
@@ -241,6 +284,24 @@ function createApp(options = {}) {
 
       const durationMs = Date.now() - startedAt;
 
+      if (n8nResp.status === 409 || n8nData.status === "conflict") {
+        const conflictMsg =
+          n8nData.message ||
+          "This time slot is already booked. Please choose another time.";
+        await store.saveLog({
+          ...baseRecord,
+          status: "conflict",
+          durationMs,
+          details: conflictMsg,
+        });
+        return res.status(409).json({
+          status: "conflict",
+          requestId,
+          s3Uri: baseRecord.s3Uri,
+          message: conflictMsg,
+        });
+      }
+
       if (!n8nResp.ok) {
         const errorMessage =
           n8nData.message || `n8n webhook returned HTTP ${n8nResp.status}`;
@@ -253,7 +314,7 @@ function createApp(options = {}) {
         return res.status(502).json({
           status: "error",
           requestId,
-          gcsUri: baseRecord.gcsUri,
+          s3Uri: baseRecord.s3Uri,
           message: errorMessage,
         });
       }
@@ -263,7 +324,7 @@ function createApp(options = {}) {
         requestId,
         calendarLink: n8nData.calendarLink || "",
         fileLink: n8nData.fileLink || "",
-        gcsUri: baseRecord.gcsUri,
+        s3Uri: baseRecord.s3Uri,
         durationMs,
       };
 
@@ -273,19 +334,21 @@ function createApp(options = {}) {
         calendarLink: successResponse.calendarLink,
         fileLink: successResponse.fileLink,
         durationMs,
-        details: "Completed via Cloud Backend Proxy",
+        details: "Completed via AWS Backend Proxy",
       });
 
       return res.status(200).json(successResponse);
     } catch (err) {
       const durationMs = Date.now() - startedAt;
       const message = err.message || "Internal proxy error.";
-      await store.saveLog({
-        ...baseRecord,
-        status: "error",
-        durationMs,
-        details: message,
-      }).catch(() => {});
+      await store
+        .saveLog({
+          ...baseRecord,
+          status: "error",
+          durationMs,
+          details: message,
+        })
+        .catch(() => {});
 
       return res.status(500).json({
         status: "error",
@@ -302,7 +365,7 @@ if (require.main === module) {
   const port = Number(process.env.PORT || 8080);
   const app = createApp();
   app.listen(port, () => {
-    console.log(`SaaS Hub Backend listening on port ${port}`);
+    console.log(`SaaS Hub AWS Backend listening on port ${port}`);
   });
 }
 

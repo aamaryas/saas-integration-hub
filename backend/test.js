@@ -5,7 +5,7 @@ const { describe, it } = require("node:test");
 const { createApp } = require("./server");
 
 async function startTestServer(options = {}) {
-  const app = createApp({ useGcpServices: false, ...options });
+  const app = createApp({ useAwsServices: false, ...options });
   return new Promise((resolve) => {
     const server = app.listen(0, "127.0.0.1", () => {
       const { port } = server.address();
@@ -14,7 +14,7 @@ async function startTestServer(options = {}) {
   });
 }
 
-describe("SaaS Integration Hub Cloud Backend Proxy", () => {
+describe("SaaS Integration Hub AWS Backend Proxy", () => {
   it("returns 200 on /healthz", async () => {
     const { server, baseUrl } = await startTestServer();
     try {
@@ -46,7 +46,42 @@ describe("SaaS Integration Hub Cloud Backend Proxy", () => {
     }
   });
 
-  it("archives payload, forwards to n8n webhook, logs execution, and returns links", async () => {
+  it("propagates 409 conflict when calendar slot is already booked", async () => {
+    const mockFetch = async () =>
+      new Response(
+        JSON.stringify({
+          status: "conflict",
+          message: "This time slot is already booked. Please choose another time.",
+        }),
+        { status: 409, headers: { "Content-Type": "application/json" } }
+      );
+
+    const { server, baseUrl } = await startTestServer({
+      webhookUrl: "https://your-instance.app.n8n.cloud/webhook/saas-hub-trigger",
+      fetchImpl: mockFetch,
+    });
+
+    try {
+      const res = await fetch(`${baseUrl}/api/trigger`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "Alex Rivera",
+          email: "alex@example.com",
+          eventTitle: "Duplicate Slot Test",
+          startTime: "2026-12-09T10:00:00.000Z",
+          endTime: "2026-12-09T11:00:00.000Z",
+        }),
+      });
+      assert.equal(res.status, 409);
+      const body = await res.json();
+      assert.equal(body.status, "conflict");
+    } finally {
+      server.close();
+    }
+  });
+
+  it("archives payload to S3 store, forwards to n8n webhook, logs to DynamoDB store, and returns links", async () => {
     let forwardedUrl = "";
     let forwardedPayload = null;
 
@@ -78,7 +113,7 @@ describe("SaaS Integration Hub Cloud Backend Proxy", () => {
           eventTitle: "University Demo",
           startTime: "2026-12-09T10:00:00.000Z",
           endTime: "2026-12-09T11:00:00.000Z",
-          description: "Cloud architecture walkthrough",
+          description: "AWS architecture walkthrough",
         }),
       });
 
@@ -87,7 +122,7 @@ describe("SaaS Integration Hub Cloud Backend Proxy", () => {
       assert.equal(body.status, "success");
       assert.equal(body.calendarLink, "https://calendar.google.com/event?eid=demo123");
       assert.equal(body.fileLink, "https://drive.google.com/file/d/demo456/view");
-      assert.ok(body.gcsUri.startsWith("local-memory://requests/"));
+      assert.ok(body.s3Uri.startsWith("local-memory://payloads/"));
       assert.equal(forwardedUrl, "https://your-instance.app.n8n.cloud/webhook/saas-hub-trigger");
       assert.equal(forwardedPayload.eventTitle, "University Demo");
 
