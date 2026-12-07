@@ -57,7 +57,7 @@ describe("SaaS Integration Hub AWS Backend Proxy", () => {
       );
 
     const { server, baseUrl } = await startTestServer({
-      webhookUrl: "https://your-instance.app.n8n.cloud/webhook/saas-hub-trigger",
+      webhookUrl: "https://workflows.example.internal/webhook/saas-hub-trigger",
       fetchImpl: mockFetch,
     });
 
@@ -91,15 +91,15 @@ describe("SaaS Integration Hub AWS Backend Proxy", () => {
       return new Response(
         JSON.stringify({
           status: "success",
-          calendarLink: "https://calendar.google.com/event?eid=demo123",
-          fileLink: "https://drive.google.com/file/d/demo456/view",
+          calendarLink: "https://calendar.google.com/event?eid=evt123",
+          fileLink: "https://drive.google.com/file/d/doc456/view",
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       );
     };
 
     const { server, baseUrl } = await startTestServer({
-      webhookUrl: "https://your-instance.app.n8n.cloud/webhook/saas-hub-trigger",
+      webhookUrl: "https://workflows.example.internal/webhook/saas-hub-trigger",
       fetchImpl: mockFetch,
     });
 
@@ -110,7 +110,7 @@ describe("SaaS Integration Hub AWS Backend Proxy", () => {
         body: JSON.stringify({
           name: "Alex Rivera",
           email: "alex@example.com",
-          eventTitle: "University Demo",
+          eventTitle: "Quarterly Enterprise Sync",
           startTime: "2026-12-09T10:00:00.000Z",
           endTime: "2026-12-09T11:00:00.000Z",
           description: "AWS architecture walkthrough",
@@ -120,18 +120,18 @@ describe("SaaS Integration Hub AWS Backend Proxy", () => {
       assert.equal(res.status, 200);
       const body = await res.json();
       assert.equal(body.status, "success");
-      assert.equal(body.calendarLink, "https://calendar.google.com/event?eid=demo123");
-      assert.equal(body.fileLink, "https://drive.google.com/file/d/demo456/view");
+      assert.equal(body.calendarLink, "https://calendar.google.com/event?eid=evt123");
+      assert.equal(body.fileLink, "https://drive.google.com/file/d/doc456/view");
       assert.ok(body.s3Uri.startsWith("local-memory://payloads/"));
-      assert.equal(forwardedUrl, "https://your-instance.app.n8n.cloud/webhook/saas-hub-trigger");
-      assert.equal(forwardedPayload.eventTitle, "University Demo");
+      assert.equal(forwardedUrl, "https://workflows.example.internal/webhook/saas-hub-trigger");
+      assert.equal(forwardedPayload.eventTitle, "Quarterly Enterprise Sync");
 
       const logsRes = await fetch(`${baseUrl}/api/logs`);
       assert.equal(logsRes.status, 200);
       const logsBody = await logsRes.json();
       assert.equal(logsBody.logs.length, 1);
       assert.equal(logsBody.logs[0].status, "success");
-      assert.equal(logsBody.logs[0].eventTitle, "University Demo");
+      assert.equal(logsBody.logs[0].eventTitle, "Quarterly Enterprise Sync");
     } finally {
       server.close();
     }

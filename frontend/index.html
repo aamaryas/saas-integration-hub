@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SaaS Integration Hub — Cloud Portal</title>
+  <title>SaaS Integration Hub — Enterprise Workflow &amp; Scheduling Cloud</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -99,7 +99,7 @@
           <div class="brand-badge small" aria-hidden="true">SH</div>
           <div>
             <h1 class="topbar-title">SaaS Integration Hub</h1>
-            <p class="topbar-subtitle">AWS Serverless Proxy &amp; n8n Cloud Orchestrator</p>
+            <p class="topbar-subtitle">Enterprise Workflow &amp; Scheduling Cloud</p>
           </div>
         </div>
 
@@ -116,19 +116,19 @@
       <section class="telemetry-strip" aria-label="Cloud Health and Telemetry">
         <div class="telemetry-left">
           <span id="health-dot" class="status-dot pending" aria-hidden="true"></span>
-          <span id="health-status-text" class="health-label">Checking AWS Lambda...</span>
+          <span id="health-status-text" class="health-label">Checking Cloud API...</span>
           <span id="health-latency" class="latency-pill hidden"></span>
-          <button id="refresh-health-btn" class="btn btn-mini" type="button" title="Ping /healthz">
+          <button id="refresh-health-btn" class="btn btn-mini" type="button" title="Check API Health">
             Refresh
           </button>
         </div>
-        <div class="stack-badges" aria-label="Active Cloud Stack">
-          <span class="stack-pill">API Gateway</span>
-          <span class="stack-pill">Lambda</span>
-          <span class="stack-pill">DynamoDB</span>
-          <span class="stack-pill">S3 Encrypted</span>
-          <span class="stack-pill">Secrets Manager</span>
-          <span class="stack-pill">n8n Cloud</span>
+        <div class="stack-badges" aria-label="Active Cloud Capabilities">
+          <span class="stack-pill">Serverless Edge</span>
+          <span class="stack-pill">Conflict Guard</span>
+          <span class="stack-pill">Audit Log</span>
+          <span class="stack-pill">Encrypted Archive</span>
+          <span class="stack-pill">Vault Secrets</span>
+          <span class="stack-pill">Workflow Engine</span>
         </div>
       </section>
 
@@ -156,7 +156,7 @@
 
             <div class="field">
               <label for="req-title">Meeting Title</label>
-              <input id="req-title" name="eventTitle" type="text" placeholder="Cloud Architecture Demo Sync" required />
+              <input id="req-title" name="eventTitle" type="text" placeholder="Quarterly Architecture Sync" required />
             </div>
 
             <div class="form-row">
@@ -202,12 +202,12 @@
           <div class="card-header">
             <div>
               <h2 id="results-heading">Booking Result &amp; Resources</h2>
-              <p class="card-desc">Live output returned by AWS Lambda &amp; n8n Cloud.</p>
+              <p class="card-desc">Live output returned by the serverless orchestration pipeline.</p>
             </div>
           </div>
 
           <div id="results-empty" class="empty-state">
-            <p>Submit a booking request to create a Google Calendar event, share a read-only Drive summary, and log telemetry to DynamoDB &amp; S3.</p>
+            <p>Submit a booking request to create a Google Calendar event, share a read-only Drive summary, and persist audit telemetry.</p>
           </div>
 
           <div id="results-content" class="results-grid hidden">
@@ -216,7 +216,7 @@
                 <span class="resource-label">Execution ID</span>
                 <code id="result-execution-id" class="exec-id-code">—</code>
               </div>
-              <span class="persistence-badge">Logged in DynamoDB &amp; Archived to S3</span>
+              <span class="persistence-badge">Persisted to Audit Log &amp; Encrypted Archive</span>
             </div>
 
             <div class="resource-box">
@@ -252,12 +252,12 @@
           </div>
         </section>
 
-        <!-- Live DynamoDB Execution Logs Table -->
+        <!-- Live Cloud Execution Logs Table -->
         <section class="card card-span-2" aria-labelledby="logs-heading">
           <div class="card-header">
             <div>
-              <h2 id="logs-heading">Live DynamoDB Execution Logs</h2>
-              <p class="card-desc">Persisted execution telemetry from <code>saas-hub-executions</code>.</p>
+              <h2 id="logs-heading">Live Cloud Execution Logs</h2>
+              <p class="card-desc">Real-time persisted workflow execution telemetry.</p>
             </div>
             <div class="header-actions">
               <button id="refresh-logs-btn" class="btn btn-secondary" type="button">Refresh Logs</button>
@@ -280,7 +280,7 @@
               </thead>
               <tbody id="logs-tbody">
                 <tr class="empty-row">
-                  <td colspan="8">Loading execution logs from DynamoDB...</td>
+                  <td colspan="8">Loading execution logs...</td>
                 </tr>
               </tbody>
             </table>
@@ -290,12 +290,10 @@
 
       <footer class="portal-footer">
         <div class="footer-left">
-          <strong>SET 472 Cloud Computing</strong> &middot; Team: Amar Yasser, Abdallah Mohamed, Abdelrahman Ahmed
+          <strong>SaaS Integration Hub</strong> &middot; Automated Enterprise Scheduling &amp; Document Orchestration &middot; Built by Amar Yasser, Abdallah Mohamed &amp; Abdelrahman Ahmed
         </div>
         <div class="footer-links">
           <a href="https://github.com/aamaryas/saas-integration-hub" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
-          <span aria-hidden="true">&middot;</span>
-          <a id="footer-health-link" href="https://vcst1m8we5.execute-api.us-east-1.amazonaws.com/healthz" target="_blank" rel="noopener noreferrer">API Health</a>
         </div>
       </footer>
     </div>

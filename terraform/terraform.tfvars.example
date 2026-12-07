@@ -1,5 +1,5 @@
 aws_region      = "us-east-1"
-aws_profile     = "uni-hub"
+aws_profile     = "default"
 project_prefix  = "saas-hub"
-n8n_webhook_url = "https://your-instance.app.n8n.cloud/webhook/saas-hub-trigger"
-alert_email     = "your-email@example.com"
+n8n_webhook_url = "<N8N_WEBHOOK_ENDPOINT>"
+alert_email     = "ops@example.com"

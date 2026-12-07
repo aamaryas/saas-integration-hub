@@ -5,7 +5,7 @@
  */
 window.HUB_CONFIG = {
   backendBaseUrl: "https://vcst1m8we5.execute-api.us-east-1.amazonaws.com",
-  n8nCloudWebhookUrl: "https://your-instance.app.n8n.cloud/webhook/saas-hub-trigger",
+  n8nCloudWebhookUrl: "<N8N_WEBHOOK_ENDPOINT>",
   n8nLocalTestUrl: "http://localhost:5678/webhook-test/saas-hub-trigger",
   firebase: null,
   /*

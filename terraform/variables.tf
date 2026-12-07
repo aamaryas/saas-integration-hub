@@ -5,9 +5,9 @@ variable "aws_region" {
 }
 
 variable "aws_profile" {
-  description = "AWS CLI named profile (must remain isolated from default)"
+  description = "AWS CLI named profile"
   type        = string
-  default     = "uni-hub"
+  default     = "default"
 }
 
 variable "project_prefix" {

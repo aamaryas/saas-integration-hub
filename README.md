@@ -1,17 +1,21 @@
 # SaaS Integration Hub
 
-**A cloud-native workflow** — orchestration portal that unifies user booking requests, conflict-safe scheduling, document generation, and automated email notifications across **Amazon Web Services (AWS)**, **Vercel**, and **n8n Cloud**.
+**Enterprise Workflow & Scheduling Cloud** — A production-grade, multi-SaaS automation platform that unifies scheduling requests, conflict-safe calendar booking, read-only document generation, audit logging, and email orchestration across **AWS Serverless**, **Vercel**, and **n8n Cloud**.
+
+Engineered by **Amar Yasser**, **Abdallah Mohamed**, and **Abdelrahman Ahmed**.
 
 ---
 
-## Project Overview & Problem Statement
+## Executive Overview
 
-Organizations frequently rely on disconnected SaaS tools (calendars, cloud drives, and email) for onboarding and meeting coordination. Manual coordination causes double-bookings, inconsistent documentation, and missing audit trails.
+Modern operations teams rely on disconnected SaaS tools—calendars, cloud drives, and email—for client onboarding and meeting coordination. Manual handoffs lead to double-bookings, inconsistent documentation, and missing audit trails.
 
-**SaaS Integration Hub** solves this by providing:
-1. A responsive **Web Portal** (hosted on **Vercel**) with authentication, double-submit protection, and real-time execution logs.
-2. A serverless **AWS Lambda + HTTP API Gateway** backend proxy (`us-east-1`) that validates requests, archives raw JSON payloads to **Amazon S3**, logs execution metadata to **Amazon DynamoDB** (`saas-hub-executions`), and fetches the webhook URL from **AWS Secrets Manager**.
-3. An **n8n Cloud Orchestration Workflow** that checks for calendar conflicts (`409 Conflict` if booked), creates a **Google Calendar** event with `.ics` attendee invites, generates and shares a read-only **Google Drive** `.md` summary document, dispatches a **Gmail** confirmation with a 1-click "Add to Google Calendar" link, and routes failures to a dedicated **Error Handler** workflow.
+**SaaS Integration Hub** eliminates manual coordination through three decoupled layers:
+1. **Web Portal (`frontend/`)**: Responsive edge-hosted web application with session authentication, double-submit protection, live API health telemetry, and real-time execution logs.
+2. **Serverless Backend Proxy (`backend/`)**: AWS Lambda + HTTP API Gateway service that validates payloads, archives raw JSON records to **Amazon S3** (SSE-S3 encrypted), persists execution telemetry in **Amazon DynamoDB**, and retrieves orchestration endpoints from **AWS Secrets Manager**.
+3. **Workflow Orchestration (`n8n-workflows/`)**: Event-driven pipeline that checks for overlapping calendar events (`409 Conflict` on overlap), creates a **Google Calendar** event with `.ics` attendee invites, generates and shares a read-only **Google Drive** `.md` summary, sends a **Gmail** confirmation with a 1-click "Add to Google Calendar" link, and routes runtime failures to a dedicated **Error Handler**.
+
+For deep architectural analysis and concurrency benchmark results, see [docs/ARCHITECTURE_REPORT.md](docs/ARCHITECTURE_REPORT.md).
 
 ---
 
@@ -19,18 +23,18 @@ Organizations frequently rely on disconnected SaaS tools (calendars, cloud drive
 
 ```mermaid
 flowchart LR
-  User["Browser User"] -->|"HTTPS (Vercel)"| FE["Frontend Portal\n(HTML/CSS/JS + Auth)"]
-  FE -->|"POST /api/trigger"| APIGW["AWS HTTP API Gateway\n+ Lambda Proxy (Node.js 20)"]
-  APIGW -->|"Read Webhook Secret"| SM["AWS Secrets Manager"]
-  APIGW -->|"Log Execution Record"| DDB["Amazon DynamoDB\n(saas-hub-executions)"]
-  APIGW -->|"Archive JSON Payload"| S3["Amazon S3\n(Private + SSE-S3)"]
-  APIGW -->|"POST Webhook"| N8N["n8n Cloud Orchestration\n(/webhook/saas-hub-trigger)"]
+  User["Client Browser"] -->|"HTTPS (Vercel Edge)"| FE["Web Portal\n(HTML/CSS/JS + Auth)"]
+  FE -->|"POST /api/trigger"| APIGW["HTTP API Gateway\n+ Lambda Proxy (Node.js 20)"]
+  APIGW -->|"Read Secret"| SM["AWS Secrets Manager"]
+  APIGW -->|"Persist Telemetry"| DDB["Amazon DynamoDB\n(PAY_PER_REQUEST)"]
+  APIGW -->|"Archive Payload"| S3["Amazon S3\n(Private + SSE-S3)"]
+  APIGW -->|"POST Webhook"| N8N["n8n Cloud Engine\n(<N8N_WEBHOOK_ENDPOINT>)"]
   N8N -->|"1. Check Conflicts (getAll)"| GCAL_CHK["Google Calendar"]
   GCAL_CHK -->|"2. Create Event (sendUpdates=all)"| GCAL["Google Calendar"]
   GCAL -->|"3. Create & Share Read-Only .md"| GDRV["Google Drive"]
   GDRV -->|"4. Send HTML + 1-Click Link"| GML["Gmail"]
   N8N -.->|"On Failure"| ERR["Error Trigger -> Gmail Alert"]
-  APIGW -->|"Telemetry & 5xx Alarms"| CW["Amazon CloudWatch Dashboard"]
+  APIGW -->|"Metrics & 5xx Alarms"| CW["Amazon CloudWatch"]
 ```
 
 ---
@@ -43,24 +47,26 @@ saas-integration-hub/
 ├── .gitignore                          # Excludes .env, tfvars, tfstate, node_modules, .vercel, .firebase
 ├── docker-compose.yml                  # Local n8n + PostgreSQL 15 development stack
 ├── backend/
-│   ├── Dockerfile                      # Container build option
+│   ├── Dockerfile                      # Container runtime option
 │   ├── .env.example                    # Backend environment variables template
 │   ├── package.json                    # Express + AWS SDK v3 + serverless-http dependencies
-│   ├── server.js                       # Backend proxy (DynamoDB, S3, Secrets Manager, n8n)
-│   ├── lambda.js                       # AWS Lambda handler wrapper
+│   ├── server.js                       # Serverless proxy (DynamoDB, S3, Secrets Manager, n8n)
+│   ├── lambda.js                       # AWS Lambda handler entrypoint
 │   └── test.js                         # Automated unit & integration tests (node --test)
+├── docs/
+│   └── ARCHITECTURE_REPORT.md          # Enterprise Architecture & Engineering Whitepaper
 ├── frontend/
-│   ├── index.html                      # Auth screen, Request Form, Created Resources & Execution Logs
+│   ├── index.html                      # Auth screen, Request Form, Results & Live Execution Logs
 │   ├── style.css                       # Responsive UI styles & loading spinner
-│   ├── firebase-config.js              # Runtime endpoints & optional Firebase Auth configuration
+│   ├── firebase-config.js              # Runtime API endpoint & optional Firebase Auth config
 │   ├── firebase.json                   # Optional Firebase Hosting configuration
-│   └── app.js                          # Auth provider abstraction, double-submit guard & webhook client
+│   └── app.js                          # Auth abstraction, double-submit guard & API client
 ├── n8n-workflows/
 │   ├── saas-hub-workflow.json          # Conflict Check -> Calendar -> Drive -> Share -> Gmail -> Respond
 │   └── error-handler-workflow.json     # Error Trigger -> Gmail Alert
 ├── terraform/
 │   ├── main.tf                         # S3, DynamoDB, Secrets Manager, IAM, Lambda, API Gateway, CloudWatch
-│   ├── variables.tf                    # Input variables (aws_profile = "uni-hub")
+│   ├── variables.tf                    # Input variables
 │   ├── outputs.tf                      # Provisioned resource outputs
 │   └── terraform.tfvars.example        # Example variable values
 └── load-test/
@@ -71,55 +77,47 @@ saas-integration-hub/
 
 ## Security & Access Control Design
 
-- **OAuth2 & AWS Secrets Manager**: Google Workspace integrations use OAuth2 credentials managed inside n8n Cloud, while the production n8n webhook URL is stored in **AWS Secrets Manager** (`saas-hub/n8n-webhook-url`) and never hardcoded in backend source code.
-- **Least-Privilege IAM**: The Lambda execution role (`saas-hub-lambda-role`) is granted only scoped CloudWatch Logs, `s3:PutObject` (`payloads/*`), `dynamodb:PutItem|Scan|GetItem`, and `secretsmanager:GetSecretValue`.
-- **Read-Only File Isolation**: Generated Google Drive confirmation `.md` files are shared with `type: "anyone"` and `role: "reader"` (`allowFileDiscovery: false`) so recipients can view/download without editing or triggering access-request prompts.
-- **Duplicate Booking Prevention**: The frontend enforces an `isSubmitting` in-flight guard and disables the Submit button with a spinner, while n8n queries `Google Calendar (getAll)` for overlapping events and returns HTTP `409 Conflict` if the slot is already taken.
+- **OAuth2 & Vault Secrets**: Google Workspace integrations authenticate via OAuth2 inside n8n Cloud, while the orchestration webhook URL is stored in **AWS Secrets Manager** and injected at runtime—never hardcoded in application code.
+- **Least-Privilege IAM**: The Lambda execution role is scoped strictly to CloudWatch Logs, `s3:PutObject` (`payloads/*`), `dynamodb:PutItem|Scan|GetItem`, and `secretsmanager:GetSecretValue` on the single webhook secret.
+- **Read-Only Document Isolation**: Generated Google Drive confirmation files are shared with `type: "anyone"`, `role: "reader"`, and `allowFileDiscovery: false` so recipients can view/download immediately without edit access or access-request prompts.
+- **Duplicate Booking Prevention**: The portal enforces an in-flight submit lock with a loading spinner, while the orchestration layer queries Google Calendar (`getAll`) for overlapping events and returns `409 Conflict` when a slot is occupied.
 
 ---
 
-## Local Setup
+## Local Development
 
-### 1. Local n8n + PostgreSQL (Docker Compose)
 ```bash
+# 1. Start local n8n + PostgreSQL (optional for workflow authoring)
 cp .env.example .env
-# Edit .env with strong local credentials
 docker compose up -d
-# n8n UI available at http://localhost:5678
-```
 
-### 2. Backend Proxy (Local Mode)
-```bash
+# 2. Run backend proxy and unit tests
 cd backend
 cp .env.example .env
 npm install
 npm test
 npm start
-# Listening on http://localhost:8080
-```
 
-### 3. Frontend Portal
-```bash
+# 3. Serve frontend locally
 npx serve frontend -l 8085
-# Open http://localhost:8085
 ```
 
 ---
 
-## AWS Cloud Deployment (`--profile uni-hub`, `us-east-1`)
+## Cloud Deployment
 
-### 1. Provision AWS Infrastructure with Terraform
+### 1. Provision AWS Infrastructure (Terraform)
 ```bash
 cd terraform
 cp terraform.tfvars.example terraform.tfvars
-# Populate terraform.tfvars (git-ignored)
+# Set aws_profile, n8n_webhook_url, and alert_email in terraform.tfvars (git-ignored)
 terraform init
 terraform plan
 terraform apply
 ```
 
-### 2. Deploy Frontend to Vercel
-Update `frontend/firebase-config.js` with your API Gateway URL (`backendBaseUrl`), then:
+### 2. Deploy Frontend (Vercel)
+Configure `backendBaseUrl` in `frontend/firebase-config.js`, then:
 ```bash
 cd frontend
 npx vercel --prod --yes
@@ -127,23 +125,17 @@ npx vercel --prod --yes
 
 ---
 
-## Load Testing & CloudWatch Verification
-
-Run concurrent requests against the AWS API Gateway endpoint and observe **API Gateway Count / 5xx** and **Lambda Invocations / ConcurrentExecutions / p95 Duration** in the `saas-hub-telemetry` CloudWatch Dashboard:
+## Load Testing & Observability
 
 ```bash
 cd load-test
-node load-test.js --url https://YOUR_API_GATEWAY_URL/healthz --method GET --concurrency 25 --requests 500
-```
-
-To load-test the full `/api/trigger` proxy path:
-```bash
-node load-test.js --url https://YOUR_API_GATEWAY_URL/api/trigger --method POST --concurrency 10 --requests 50
+node load-test.js --url <AWS_API_GATEWAY_ENDPOINT>/healthz --method GET --concurrency 25 --requests 500
+node load-test.js --url <AWS_API_GATEWAY_ENDPOINT>/api/trigger --method POST --concurrency 15 --requests 150
 ```
 
 ---
 
-## Team & Contributors
+## Engineering Team
 
 - **Amar Yasser** ([@aamaryas](https://github.com/aamaryas))
 - **Abdallah Mohamed** ([@Abdallahabohegazy](https://github.com/Abdallahabohegazy))

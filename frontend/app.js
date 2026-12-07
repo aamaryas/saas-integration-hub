@@ -2,9 +2,7 @@
   "use strict";
 
   const hubConfig = window.HUB_CONFIG || {};
-  const backendBase = (
-    hubConfig.backendBaseUrl || "https://vcst1m8we5.execute-api.us-east-1.amazonaws.com"
-  ).replace(/\/$/, "");
+  const backendBase = (hubConfig.backendBaseUrl || "").replace(/\/$/, "");
 
   const API_ENDPOINTS = {
     trigger: `${backendBase}/api/trigger`,
@@ -194,7 +192,7 @@
 
   async function checkBackendHealth() {
     healthDot.className = "status-dot pending";
-    healthStatusText.textContent = "Checking AWS Lambda...";
+    healthStatusText.textContent = "Checking Cloud API...";
     healthLatency.classList.add("hidden");
     refreshHealthBtn.disabled = true;
 
@@ -205,15 +203,14 @@
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
-      const data = await res.json();
-      const region = data.region || "us-east-1";
+      await res.json();
       healthDot.className = "status-dot";
-      healthStatusText.textContent = `AWS Lambda Online · ${region}`;
+      healthStatusText.textContent = "Cloud API Online · Low-Latency Serverless Edge";
       healthLatency.textContent = `${elapsedMs} ms`;
       healthLatency.classList.remove("hidden");
     } catch (err) {
       healthDot.className = "status-dot offline";
-      healthStatusText.textContent = `AWS Lambda Unreachable (${err.message || "Error"})`;
+      healthStatusText.textContent = `Cloud API Unreachable (${err.message || "Error"})`;
     } finally {
       refreshHealthBtn.disabled = false;
     }
