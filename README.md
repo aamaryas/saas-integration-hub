@@ -136,6 +136,11 @@ cd load-test
 node load-test.js --url https://YOUR_API_GATEWAY_URL/healthz --method GET --concurrency 25 --requests 500
 ```
 
+To load-test the full `/api/trigger` proxy path:
+```bash
+node load-test.js --url https://YOUR_API_GATEWAY_URL/api/trigger --method POST --concurrency 10 --requests 50
+```
+
 ---
 
 ## Team & Contributors
