@@ -112,23 +112,21 @@
         </div>
       </header>
 
-      <!-- Live Cloud Health & Telemetry Strip -->
-      <section class="telemetry-strip" aria-label="Cloud Health and Telemetry">
+      <!-- Live Service Status Strip -->
+      <section class="telemetry-strip" aria-label="Service Status">
         <div class="telemetry-left">
           <span id="health-dot" class="status-dot pending" aria-hidden="true"></span>
-          <span id="health-status-text" class="health-label">Checking Cloud API...</span>
+          <span id="health-status-text" class="health-label">Checking service status...</span>
           <span id="health-latency" class="latency-pill hidden"></span>
-          <button id="refresh-health-btn" class="btn btn-mini" type="button" title="Check API Health">
+          <button id="refresh-health-btn" class="btn btn-mini" type="button" title="Refresh service status">
             Refresh
           </button>
         </div>
-        <div class="stack-badges" aria-label="Active Cloud Capabilities">
-          <span class="stack-pill">Serverless Edge</span>
+        <div class="stack-badges" aria-label="Connected Services">
+          <span class="stack-pill">Google Calendar</span>
+          <span class="stack-pill">Google Drive</span>
+          <span class="stack-pill">Gmail Sync</span>
           <span class="stack-pill">Conflict Guard</span>
-          <span class="stack-pill">Audit Log</span>
-          <span class="stack-pill">Encrypted Archive</span>
-          <span class="stack-pill">Vault Secrets</span>
-          <span class="stack-pill">Workflow Engine</span>
         </div>
       </section>
 
@@ -137,7 +135,7 @@
         <section class="card" aria-labelledby="form-heading">
           <div class="card-header">
             <div>
-              <h2 id="form-heading">SaaS Hub Request Form</h2>
+              <h2 id="form-heading">Book &amp; Sync Meeting</h2>
               <p class="card-desc">Schedule a conflict-checked meeting, generate a Drive summary, and email confirmation.</p>
             </div>
           </div>
@@ -188,7 +186,7 @@
 
             <div class="form-actions">
               <button id="submit-request-btn" class="btn btn-primary" type="submit">
-                Trigger Workflow
+                Schedule Meeting
               </button>
               <button id="reset-form-btn" class="btn btn-secondary" type="button">
                 Reset
@@ -252,15 +250,30 @@
           </div>
         </section>
 
-        <!-- Live Cloud Execution Logs Table -->
+        <!-- My Scheduled Bookings Section -->
         <section class="card card-span-2" aria-labelledby="logs-heading">
           <div class="card-header">
             <div>
-              <h2 id="logs-heading">Live Cloud Execution Logs</h2>
-              <p class="card-desc">Real-time persisted workflow execution telemetry.</p>
+              <h2 id="logs-heading">My Scheduled Bookings</h2>
+              <p class="card-desc">Your confirmed meetings, calendar invites, and summary documents.</p>
             </div>
             <div class="header-actions">
-              <button id="refresh-logs-btn" class="btn btn-secondary" type="button">Refresh Logs</button>
+              <button id="refresh-logs-btn" class="btn btn-secondary" type="button">Refresh Bookings</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid" aria-label="Booking Summary">
+            <div class="kpi-card">
+              <span class="kpi-label">Total Bookings</span>
+              <strong id="kpi-total" class="kpi-value">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Confirmed Meetings</span>
+              <strong id="kpi-confirmed" class="kpi-value kpi-success">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Conflicts Prevented</span>
+              <strong id="kpi-conflicts" class="kpi-value kpi-warning">0</strong>
             </div>
           </div>
 
@@ -268,19 +281,18 @@
             <table class="logs-table">
               <thead>
                 <tr>
-                  <th>Timestamp</th>
-                  <th>Execution ID</th>
+                  <th>Date &amp; Time</th>
                   <th>Meeting Title</th>
                   <th>Attendee</th>
                   <th>Status</th>
                   <th>Calendar</th>
-                  <th>Drive File</th>
+                  <th>Summary Doc</th>
                   <th>Details</th>
                 </tr>
               </thead>
               <tbody id="logs-tbody">
                 <tr class="empty-row">
-                  <td colspan="8">Loading execution logs...</td>
+                  <td colspan="7">Loading your scheduled bookings...</td>
                 </tr>
               </tbody>
             </table>

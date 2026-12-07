@@ -159,21 +159,35 @@
 
   const logsTbody = document.getElementById("logs-tbody");
   const refreshLogsBtn = document.getElementById("refresh-logs-btn");
+  const kpiTotal = document.getElementById("kpi-total");
+  const kpiConfirmed = document.getElementById("kpi-confirmed");
+  const kpiConflicts = document.getElementById("kpi-conflicts");
 
   let authMode = "login";
   let isSubmitting = false;
+  let activeUser = null;
 
   if (footerHealthLink) {
     footerHealthLink.href = API_ENDPOINTS.healthz;
   }
 
   function setDefaultDateTime() {
-    const nextHour = new Date(Date.now() + 60 * 60 * 1000);
-    nextHour.setMinutes(0, 0, 0);
-    const localIso = new Date(nextHour.getTime() - nextHour.getTimezoneOffset() * 60000)
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(10, 0, 0, 0);
+    const localIso = new Date(tomorrow.getTime() - tomorrow.getTimezoneOffset() * 60000)
       .toISOString()
       .slice(0, 16);
     reqDatetime.value = localIso;
+  }
+
+  function deriveDisplayName(user) {
+    if (user.name && user.name.trim()) return user.name.trim();
+    const localPart = (user.email || "").split("@")[0] || "";
+    return localPart
+      .replace(/[._-]+/g, " ")
+      .replace(/\b\w/g, (ch) => ch.toUpperCase())
+      .trim();
   }
 
   function setAuthMode(mode) {
@@ -192,7 +206,7 @@
 
   async function checkBackendHealth() {
     healthDot.className = "status-dot pending";
-    healthStatusText.textContent = "Checking Cloud API...";
+    healthStatusText.textContent = "Checking service status...";
     healthLatency.classList.add("hidden");
     refreshHealthBtn.disabled = true;
 
@@ -205,12 +219,12 @@
       }
       await res.json();
       healthDot.className = "status-dot";
-      healthStatusText.textContent = "Cloud API Online · Low-Latency Serverless Edge";
+      healthStatusText.textContent = "All Systems Operational · Calendar, Drive & Email Sync Ready";
       healthLatency.textContent = `${elapsedMs} ms`;
       healthLatency.classList.remove("hidden");
     } catch (err) {
       healthDot.className = "status-dot offline";
-      healthStatusText.textContent = `Cloud API Unreachable (${err.message || "Error"})`;
+      healthStatusText.textContent = `Service Unavailable (${err.message || "Error"})`;
     } finally {
       refreshHealthBtn.disabled = false;
     }
@@ -236,28 +250,48 @@
     const span = document.createElement("span");
     if (status === "success") {
       span.className = "badge badge-success";
-      span.textContent = "200 OK";
+      span.textContent = "Confirmed";
     } else if (status === "conflict") {
       span.className = "badge badge-warning";
-      span.textContent = "409 Conflict";
+      span.textContent = "Slot Unavailable";
     } else if (status === "pending") {
       span.className = "badge badge-warning";
       span.textContent = "Pending";
     } else {
       span.className = "badge badge-error";
-      span.textContent = "5xx / Error";
+      span.textContent = "Failed";
     }
     return span;
   }
 
+  function formatDetails(log) {
+    if (log.status === "success") {
+      return "Calendar invite & Drive summary sent";
+    }
+    if (log.status === "conflict") {
+      return log.details || "This time slot is already booked.";
+    }
+    return log.details || "Unable to complete booking";
+  }
+
+  function updateKpis(logs) {
+    const total = logs.length;
+    const confirmed = logs.filter((l) => l.status === "success").length;
+    const conflicts = logs.filter((l) => l.status === "conflict").length;
+    if (kpiTotal) kpiTotal.textContent = String(total);
+    if (kpiConfirmed) kpiConfirmed.textContent = String(confirmed);
+    if (kpiConflicts) kpiConflicts.textContent = String(conflicts);
+  }
+
   function renderLogsTable(logs) {
+    updateKpis(logs);
     logsTbody.innerHTML = "";
     if (!logs || logs.length === 0) {
       const tr = document.createElement("tr");
       tr.className = "empty-row";
       const td = document.createElement("td");
-      td.colSpan = 8;
-      td.textContent = "No executions recorded in DynamoDB yet.";
+      td.colSpan = 7;
+      td.textContent = "No bookings scheduled for your account yet. Use the form above to book your first meeting.";
       tr.appendChild(td);
       logsTbody.appendChild(tr);
       return;
@@ -269,13 +303,6 @@
       const tsTd = document.createElement("td");
       tsTd.textContent = log.createdAt ? new Date(log.createdAt).toLocaleString() : "—";
       tr.appendChild(tsTd);
-
-      const idTd = document.createElement("td");
-      const idCode = document.createElement("code");
-      idCode.textContent = log.id ? `${log.id.slice(0, 8)}...` : "—";
-      idCode.title = log.id || "";
-      idTd.appendChild(idCode);
-      tr.appendChild(idTd);
 
       const titleTd = document.createElement("td");
       titleTd.textContent = log.eventTitle || "—";
@@ -290,10 +317,10 @@
       tr.appendChild(statusTd);
 
       tr.appendChild(createLinkCell(log.calendarLink, "View Event"));
-      tr.appendChild(createLinkCell(log.fileLink, "View File"));
+      tr.appendChild(createLinkCell(log.fileLink, "View Summary"));
 
       const detailTd = document.createElement("td");
-      detailTd.textContent = log.details || "OK";
+      detailTd.textContent = formatDetails(log);
       tr.appendChild(detailTd);
 
       logsTbody.appendChild(tr);
@@ -303,19 +330,24 @@
   async function loadDynamoLogs() {
     refreshLogsBtn.disabled = true;
     try {
-      const res = await fetch(`${API_ENDPOINTS.logs}?limit=25`, { method: "GET" });
+      const res = await fetch(`${API_ENDPOINTS.logs}?limit=50`, { method: "GET" });
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
       const data = await res.json();
-      renderLogsTable(data.logs || []);
+      const allLogs = data.logs || [];
+      const userEmail = (activeUser?.email || "").trim().toLowerCase();
+      const scopedLogs = userEmail
+        ? allLogs.filter((item) => String(item.email || "").trim().toLowerCase() === userEmail)
+        : allLogs;
+      renderLogsTable(scopedLogs);
     } catch (err) {
       logsTbody.innerHTML = "";
       const tr = document.createElement("tr");
       tr.className = "empty-row";
       const td = document.createElement("td");
-      td.colSpan = 8;
-      td.textContent = `Unable to load DynamoDB logs: ${err.message}`;
+      td.colSpan = 7;
+      td.textContent = `Unable to load bookings: ${err.message}`;
       tr.appendChild(td);
       logsTbody.appendChild(tr);
     } finally {
@@ -324,11 +356,13 @@
   }
 
   function renderSession(user) {
+    activeUser = user;
     if (user) {
       authView.classList.add("hidden");
       portalView.classList.remove("hidden");
       userDisplayEmail.textContent = user.email;
-      if (!reqName.value && user.name) reqName.value = user.name;
+      const cleanName = deriveDisplayName(user);
+      if (!reqName.value && cleanName) reqName.value = cleanName;
       if (!reqEmail.value && user.email) reqEmail.value = user.email;
       checkBackendHealth();
       loadDynamoLogs();
@@ -412,7 +446,7 @@
 
     isSubmitting = true;
     submitRequestBtn.disabled = true;
-    submitRequestBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span>Booking &amp; Syncing...';
+    submitRequestBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span>Scheduling...';
 
     try {
       const response = await fetch(API_ENDPOINTS.trigger, {
@@ -460,7 +494,7 @@
     } finally {
       isSubmitting = false;
       submitRequestBtn.disabled = false;
-      submitRequestBtn.textContent = "Trigger Workflow";
+      submitRequestBtn.textContent = "Schedule Meeting";
     }
   });
 
