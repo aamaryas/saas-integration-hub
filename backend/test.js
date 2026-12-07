@@ -1,0 +1,104 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const { describe, it } = require("node:test");
+const { createApp } = require("./server");
+
+async function startTestServer(options = {}) {
+  const app = createApp({ useGcpServices: false, ...options });
+  return new Promise((resolve) => {
+    const server = app.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      resolve({ server, baseUrl: `http://127.0.0.1:${port}` });
+    });
+  });
+}
+
+describe("SaaS Integration Hub Cloud Backend Proxy", () => {
+  it("returns 200 on /healthz", async () => {
+    const { server, baseUrl } = await startTestServer();
+    try {
+      const res = await fetch(`${baseUrl}/healthz`);
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.status, "ok");
+      assert.equal(body.storageMode, "local-memory");
+    } finally {
+      server.close();
+    }
+  });
+
+  it("rejects invalid payloads with 400", async () => {
+    const { server, baseUrl } = await startTestServer({
+      webhookUrl: "https://example.invalid/webhook",
+    });
+    try {
+      const res = await fetch(`${baseUrl}/api/trigger`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Only Name" }),
+      });
+      assert.equal(res.status, 400);
+      const body = await res.json();
+      assert.equal(body.status, "error");
+    } finally {
+      server.close();
+    }
+  });
+
+  it("archives payload, forwards to n8n webhook, logs execution, and returns links", async () => {
+    let forwardedUrl = "";
+    let forwardedPayload = null;
+
+    const mockFetch = async (url, init) => {
+      forwardedUrl = url;
+      forwardedPayload = JSON.parse(init.body);
+      return new Response(
+        JSON.stringify({
+          status: "success",
+          calendarLink: "https://calendar.google.com/event?eid=demo123",
+          fileLink: "https://drive.google.com/file/d/demo456/view",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    };
+
+    const { server, baseUrl } = await startTestServer({
+      webhookUrl: "https://your-instance.app.n8n.cloud/webhook/saas-hub-trigger",
+      fetchImpl: mockFetch,
+    });
+
+    try {
+      const res = await fetch(`${baseUrl}/api/trigger`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "Alex Rivera",
+          email: "alex@example.com",
+          eventTitle: "University Demo",
+          startTime: "2026-12-09T10:00:00.000Z",
+          endTime: "2026-12-09T11:00:00.000Z",
+          description: "Cloud architecture walkthrough",
+        }),
+      });
+
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.status, "success");
+      assert.equal(body.calendarLink, "https://calendar.google.com/event?eid=demo123");
+      assert.equal(body.fileLink, "https://drive.google.com/file/d/demo456/view");
+      assert.ok(body.gcsUri.startsWith("local-memory://requests/"));
+      assert.equal(forwardedUrl, "https://your-instance.app.n8n.cloud/webhook/saas-hub-trigger");
+      assert.equal(forwardedPayload.eventTitle, "University Demo");
+
+      const logsRes = await fetch(`${baseUrl}/api/logs`);
+      assert.equal(logsRes.status, 200);
+      const logsBody = await logsRes.json();
+      assert.equal(logsBody.logs.length, 1);
+      assert.equal(logsBody.logs[0].status, "success");
+      assert.equal(logsBody.logs[0].eventTitle, "University Demo");
+    } finally {
+      server.close();
+    }
+  });
+});

@@ -1,0 +1,64 @@
+{
+  "name": "SaaS Integration Hub - Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "your-email@example.com",
+        "subject": "={{ '[n8n Alert] Workflow Failed: ' + ($json.workflow?.name || 'Unknown Workflow') }}",
+        "emailType": "html",
+        "message": "={{ '<h2>n8n Workflow Execution Error</h2><p><strong>Workflow:</strong> ' + ($json.workflow?.name || 'Unknown') + ' (ID: ' + ($json.workflow?.id || 'N/A') + ')</p><p><strong>Execution ID:</strong> ' + ($json.execution?.id || 'N/A') + '</p><p><strong>Failed Node:</strong> ' + ($json.execution?.lastNodeExecuted || 'N/A') + '</p><p><strong>Error Message:</strong> ' + ($json.execution?.error?.message || 'No error message provided') + '</p><p><strong>Execution URL:</strong> <a href=\"' + ($json.execution?.url || '#') + '\">' + ($json.execution?.url || 'N/A') + '</a></p>' }}",
+        "options": {}
+      },
+      "id": "e1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Gmail Alert",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        500,
+        300
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Gmail Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "00000000-0000-4000-8000-000000000002",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

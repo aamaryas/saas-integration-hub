@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SaaS Integration Hub — Portal</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Authentication View -->
+    <main id="auth-view" class="auth-container" aria-label="Authentication">
+      <div class="auth-card">
+        <div class="brand-header">
+          <div class="brand-badge" aria-hidden="true">SH</div>
+          <div>
+            <h1>SaaS Integration Hub</h1>
+            <p class="subtitle">Automated Calendar, Drive &amp; Gmail Orchestration</p>
+          </div>
+        </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button
+            id="tab-login"
+            class="tab-btn active"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            aria-controls="auth-form"
+          >
+            Sign In
+          </button>
+          <button
+            id="tab-register"
+            class="tab-btn"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="auth-form"
+          >
+            Register
+          </button>
+        </div>
+
+        <form id="auth-form" class="form-stack" novalidate>
+          <div id="auth-name-group" class="field hidden">
+            <label for="auth-name">Full Name</label>
+            <input
+              id="auth-name"
+              name="name"
+              type="text"
+              autocomplete="name"
+              placeholder="Alex Rivera"
+            />
+          </div>
+
+          <div class="field">
+            <label for="auth-email">Work Email</label>
+            <input
+              id="auth-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              placeholder="alex@company.com"
+              required
+            />
+          </div>
+
+          <div class="field">
+            <label for="auth-password">Password</label>
+            <input
+              id="auth-password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Minimum 6 characters"
+              minlength="6"
+              required
+            />
+          </div>
+
+          <div id="auth-error" class="alert alert-error hidden" role="alert"></div>
+
+          <button id="auth-submit-btn" class="btn btn-primary btn-full" type="submit">
+            Sign In
+          </button>
+        </form>
+
+        <p class="auth-hint" id="auth-mode-hint">
+          Local Demo Auth active. Populate <code>firebase-config.js</code> to enable Firebase Authentication.
+        </p>
+      </div>
+    </main>
+
+    <!-- Main Portal View -->
+    <div id="portal-view" class="portal-container hidden">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="brand-badge small" aria-hidden="true">SH</div>
+          <div>
+            <h1 class="topbar-title">SaaS Integration Hub</h1>
+            <p class="topbar-subtitle">n8n Workflow Orchestrator</p>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="user-pill">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="user-display-email"></span>
+          </div>
+          <button id="logout-btn" class="btn btn-ghost" type="button">Sign Out</button>
+        </div>
+      </header>
+
+      <main class="portal-grid">
+        <!-- Request Form Card -->
+        <section class="card" aria-labelledby="form-heading">
+          <div class="card-header">
+            <div>
+              <h2 id="form-heading">SaaS Hub Request Form</h2>
+              <p class="card-desc">Schedule a meeting, generate a Drive summary, and email confirmation.</p>
+            </div>
+          </div>
+
+          <div class="webhook-bar">
+            <div class="field inline-field">
+              <label for="webhook-mode">Target Endpoint</label>
+              <select id="webhook-mode" name="webhookMode">
+                <option value="n8n-cloud" selected>n8n Cloud Production (your-instance.app.n8n.cloud)</option>
+                <option value="backend">Cloud Run Backend Proxy (/api/trigger)</option>
+                <option value="n8n-local">n8n Local Test (localhost:5678)</option>
+              </select>
+            </div>
+            <div class="webhook-url-preview" title="Target Webhook URL">
+              <span class="label-muted">POST</span>
+              <code id="webhook-url-display">https://your-instance.app.n8n.cloud/webhook/saas-hub-trigger</code>
+            </div>
+          </div>
+
+          <form id="hub-request-form" class="form-stack" novalidate>
+            <div class="form-row">
+              <div class="field">
+                <label for="req-name">Full Name</label>
+                <input id="req-name" name="name" type="text" placeholder="Jordan Taylor" required />
+              </div>
+              <div class="field">
+                <label for="req-email">Email</label>
+                <input id="req-email" name="email" type="email" placeholder="jordan@example.com" required />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="req-title">Meeting Title</label>
+              <input id="req-title" name="eventTitle" type="text" placeholder="Q4 SaaS Onboarding Kickoff" required />
+            </div>
+
+            <div class="form-row">
+              <div class="field">
+                <label for="req-datetime">Date &amp; Time</label>
+                <input id="req-datetime" name="startTime" type="datetime-local" required />
+              </div>
+              <div class="field">
+                <label for="req-duration">Duration</label>
+                <select id="req-duration" name="durationMinutes">
+                  <option value="30">30 minutes</option>
+                  <option value="60" selected>60 minutes</option>
+                  <option value="90">90 minutes</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="req-notes">Notes</label>
+              <textarea
+                id="req-notes"
+                name="description"
+                rows="3"
+                placeholder="Agenda items, participants, or integration notes..."
+              ></textarea>
+            </div>
+
+            <div id="form-feedback" class="alert hidden" role="status" aria-live="polite"></div>
+
+            <div class="form-actions">
+              <button id="submit-request-btn" class="btn btn-primary" type="submit">
+                Trigger Workflow
+              </button>
+              <button id="reset-form-btn" class="btn btn-secondary" type="button">
+                Reset
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Latest Output Links Card -->
+        <section class="card" aria-labelledby="results-heading">
+          <div class="card-header">
+            <div>
+              <h2 id="results-heading">Created Resources</h2>
+              <p class="card-desc">Direct links returned from the latest n8n workflow execution.</p>
+            </div>
+          </div>
+
+          <div id="results-empty" class="empty-state">
+            <p>Submit a request to generate a Google Calendar event and Drive confirmation document.</p>
+          </div>
+
+          <div id="results-content" class="results-grid hidden">
+            <div class="resource-box">
+              <span class="resource-label">Google Calendar Event</span>
+              <a
+                id="result-calendar-link"
+                class="resource-link"
+                href="#"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open Calendar Event
+              </a>
+            </div>
+
+            <div class="resource-box">
+              <span class="resource-label">Google Drive Summary</span>
+              <a
+                id="result-drive-link"
+                class="resource-link"
+                href="#"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open Drive Document
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <!-- Execution Logs Table -->
+        <section class="card card-span-2" aria-labelledby="logs-heading">
+          <div class="card-header">
+            <div>
+              <h2 id="logs-heading">Execution Logs</h2>
+              <p class="card-desc">History of webhook calls and workflow responses.</p>
+            </div>
+            <button id="clear-logs-btn" class="btn btn-ghost" type="button">Clear Logs</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="logs-table">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Meeting Title</th>
+                  <th>Recipient</th>
+                  <th>Mode</th>
+                  <th>Status</th>
+                  <th>Calendar</th>
+                  <th>Drive File</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="logs-tbody">
+                <tr class="empty-row">
+                  <td colspan="8">No executions recorded yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="firebase-config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
