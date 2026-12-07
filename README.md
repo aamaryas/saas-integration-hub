@@ -1,6 +1,6 @@
 # SaaS Integration Hub
 
-**SET 472 Cloud Computing Project** — A cloud-native workflow orchestration portal that unifies user booking requests, conflict-safe scheduling, document generation, and automated email notifications across **Amazon Web Services (AWS)**, **Vercel**, and **n8n Cloud**.
+** A cloud-native workflow** — orchestration portal that unifies user booking requests, conflict-safe scheduling, document generation, and automated email notifications across **Amazon Web Services (AWS)**, **Vercel**, and **n8n Cloud**.
 
 ---
 
