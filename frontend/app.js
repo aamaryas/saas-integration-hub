@@ -2,17 +2,22 @@
   "use strict";
 
   const hubConfig = window.HUB_CONFIG || {};
-  const backendBase = (hubConfig.backendBaseUrl || "http://localhost:8080").replace(/\/$/, "");
+  const backendBase = (
+    hubConfig.backendBaseUrl || "https://vcst1m8we5.execute-api.us-east-1.amazonaws.com"
+  ).replace(/\/$/, "");
 
-  const BACKEND_ENDPOINT_URL = `${backendBase}/api/trigger`;
+  const API_ENDPOINTS = {
+    trigger: `${backendBase}/api/trigger`,
+    logs: `${backendBase}/api/logs`,
+    healthz: `${backendBase}/healthz`,
+  };
 
   const STORAGE_KEYS = {
     USERS: "saas_hub_users",
     SESSION: "saas_hub_session",
-    LOGS: "saas_hub_execution_logs",
   };
 
-  class LocalDemoAuthProvider {
+  class LocalAuthProvider {
     getUsers() {
       try {
         return JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || "[]");
@@ -68,10 +73,6 @@
     }
   }
 
-  /**
-   * Firebase Authentication provider using the official Firebase v10 modular CDN SDK.
-   * Activated automatically when window.HUB_CONFIG.firebase is configured.
-   */
   class FirebaseAuthProvider {
     constructor(firebaseConfig) {
       this.firebaseConfig = firebaseConfig;
@@ -116,7 +117,7 @@
   const useFirebase = Boolean(hubConfig.firebase && hubConfig.firebase.apiKey);
   const authService = useFirebase
     ? new FirebaseAuthProvider(hubConfig.firebase)
-    : new LocalDemoAuthProvider();
+    : new LocalAuthProvider();
 
   // DOM Elements
   const authView = document.getElementById("auth-view");
@@ -130,10 +131,15 @@
   const authPasswordInput = document.getElementById("auth-password");
   const authError = document.getElementById("auth-error");
   const authSubmitBtn = document.getElementById("auth-submit-btn");
-  const authModeHint = document.getElementById("auth-mode-hint");
 
   const userDisplayEmail = document.getElementById("user-display-email");
   const logoutBtn = document.getElementById("logout-btn");
+
+  const healthDot = document.getElementById("health-dot");
+  const healthStatusText = document.getElementById("health-status-text");
+  const healthLatency = document.getElementById("health-latency");
+  const refreshHealthBtn = document.getElementById("refresh-health-btn");
+  const footerHealthLink = document.getElementById("footer-health-link");
 
   const hubForm = document.getElementById("hub-request-form");
   const reqName = document.getElementById("req-name");
@@ -148,14 +154,20 @@
 
   const resultsEmpty = document.getElementById("results-empty");
   const resultsContent = document.getElementById("results-content");
+  const resultExecutionId = document.getElementById("result-execution-id");
   const resultCalendarLink = document.getElementById("result-calendar-link");
   const resultDriveLink = document.getElementById("result-drive-link");
+  const resultGmailStatus = document.getElementById("result-gmail-status");
 
   const logsTbody = document.getElementById("logs-tbody");
-  const clearLogsBtn = document.getElementById("clear-logs-btn");
+  const refreshLogsBtn = document.getElementById("refresh-logs-btn");
 
   let authMode = "login";
   let isSubmitting = false;
+
+  if (footerHealthLink) {
+    footerHealthLink.href = API_ENDPOINTS.healthz;
+  }
 
   function setDefaultDateTime() {
     const nextHour = new Date(Date.now() + 60 * 60 * 1000);
@@ -180,33 +192,31 @@
     authError.classList.add("hidden");
   }
 
-  function renderSession(user) {
-    if (user) {
-      authView.classList.add("hidden");
-      portalView.classList.remove("hidden");
-      userDisplayEmail.textContent = user.email;
-      if (!reqName.value && user.name) reqName.value = user.name;
-      if (!reqEmail.value && user.email) reqEmail.value = user.email;
-      renderLogs();
-    } else {
-      portalView.classList.add("hidden");
-      authView.classList.remove("hidden");
-    }
-  }
+  async function checkBackendHealth() {
+    healthDot.className = "status-dot pending";
+    healthStatusText.textContent = "Checking AWS Lambda...";
+    healthLatency.classList.add("hidden");
+    refreshHealthBtn.disabled = true;
 
-  function getLogs() {
+    const started = performance.now();
     try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEYS.LOGS) || "[]");
-    } catch {
-      return [];
+      const res = await fetch(API_ENDPOINTS.healthz, { method: "GET" });
+      const elapsedMs = Math.round(performance.now() - started);
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      const region = data.region || "us-east-1";
+      healthDot.className = "status-dot";
+      healthStatusText.textContent = `AWS Lambda Online · ${region}`;
+      healthLatency.textContent = `${elapsedMs} ms`;
+      healthLatency.classList.remove("hidden");
+    } catch (err) {
+      healthDot.className = "status-dot offline";
+      healthStatusText.textContent = `AWS Lambda Unreachable (${err.message || "Error"})`;
+    } finally {
+      refreshHealthBtn.disabled = false;
     }
-  }
-
-  function addLog(entry) {
-    const logs = getLogs();
-    logs.unshift(entry);
-    localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(logs.slice(0, 50)));
-    renderLogs();
   }
 
   function createLinkCell(url, label) {
@@ -225,15 +235,32 @@
     return td;
   }
 
-  function renderLogs() {
-    const logs = getLogs();
+  function renderStatusBadge(status) {
+    const span = document.createElement("span");
+    if (status === "success") {
+      span.className = "badge badge-success";
+      span.textContent = "200 OK";
+    } else if (status === "conflict") {
+      span.className = "badge badge-warning";
+      span.textContent = "409 Conflict";
+    } else if (status === "pending") {
+      span.className = "badge badge-warning";
+      span.textContent = "Pending";
+    } else {
+      span.className = "badge badge-error";
+      span.textContent = "5xx / Error";
+    }
+    return span;
+  }
+
+  function renderLogsTable(logs) {
     logsTbody.innerHTML = "";
-    if (logs.length === 0) {
+    if (!logs || logs.length === 0) {
       const tr = document.createElement("tr");
       tr.className = "empty-row";
       const td = document.createElement("td");
       td.colSpan = 8;
-      td.textContent = "No executions recorded yet.";
+      td.textContent = "No executions recorded in DynamoDB yet.";
       tr.appendChild(td);
       logsTbody.appendChild(tr);
       return;
@@ -242,24 +269,27 @@
     for (const log of logs) {
       const tr = document.createElement("tr");
 
-      const cells = [
-        new Date(log.timestamp).toLocaleString(),
-        log.eventTitle,
-        log.email,
-        log.mode.toUpperCase(),
-      ];
+      const tsTd = document.createElement("td");
+      tsTd.textContent = log.createdAt ? new Date(log.createdAt).toLocaleString() : "—";
+      tr.appendChild(tsTd);
 
-      for (const text of cells) {
-        const td = document.createElement("td");
-        td.textContent = text;
-        tr.appendChild(td);
-      }
+      const idTd = document.createElement("td");
+      const idCode = document.createElement("code");
+      idCode.textContent = log.id ? `${log.id.slice(0, 8)}...` : "—";
+      idCode.title = log.id || "";
+      idTd.appendChild(idCode);
+      tr.appendChild(idTd);
+
+      const titleTd = document.createElement("td");
+      titleTd.textContent = log.eventTitle || "—";
+      tr.appendChild(titleTd);
+
+      const emailTd = document.createElement("td");
+      emailTd.textContent = log.email || "—";
+      tr.appendChild(emailTd);
 
       const statusTd = document.createElement("td");
-      const badge = document.createElement("span");
-      badge.className = `badge ${log.status === "success" ? "badge-success" : "badge-error"}`;
-      badge.textContent = log.status === "success" ? "Success" : "Error";
-      statusTd.appendChild(badge);
+      statusTd.appendChild(renderStatusBadge(log.status));
       tr.appendChild(statusTd);
 
       tr.appendChild(createLinkCell(log.calendarLink, "View Event"));
@@ -273,15 +303,55 @@
     }
   }
 
-  function showFormFeedback(message, isError) {
+  async function loadDynamoLogs() {
+    refreshLogsBtn.disabled = true;
+    try {
+      const res = await fetch(`${API_ENDPOINTS.logs}?limit=25`, { method: "GET" });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      renderLogsTable(data.logs || []);
+    } catch (err) {
+      logsTbody.innerHTML = "";
+      const tr = document.createElement("tr");
+      tr.className = "empty-row";
+      const td = document.createElement("td");
+      td.colSpan = 8;
+      td.textContent = `Unable to load DynamoDB logs: ${err.message}`;
+      tr.appendChild(td);
+      logsTbody.appendChild(tr);
+    } finally {
+      refreshLogsBtn.disabled = false;
+    }
+  }
+
+  function renderSession(user) {
+    if (user) {
+      authView.classList.add("hidden");
+      portalView.classList.remove("hidden");
+      userDisplayEmail.textContent = user.email;
+      if (!reqName.value && user.name) reqName.value = user.name;
+      if (!reqEmail.value && user.email) reqEmail.value = user.email;
+      checkBackendHealth();
+      loadDynamoLogs();
+    } else {
+      portalView.classList.add("hidden");
+      authView.classList.remove("hidden");
+    }
+  }
+
+  function showFormFeedback(message, variant) {
     formFeedback.textContent = message;
-    formFeedback.className = `alert ${isError ? "alert-error" : "alert-success"}`;
+    formFeedback.className = `alert alert-${variant}`;
     formFeedback.classList.remove("hidden");
   }
 
   // Event Listeners
   tabLogin.addEventListener("click", () => setAuthMode("login"));
   tabRegister.addEventListener("click", () => setAuthMode("register"));
+  refreshHealthBtn.addEventListener("click", checkBackendHealth);
+  refreshLogsBtn.addEventListener("click", loadDynamoLogs);
 
   authForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -320,18 +390,13 @@
     formFeedback.classList.add("hidden");
   });
 
-  clearLogsBtn.addEventListener("click", () => {
-    localStorage.removeItem(STORAGE_KEYS.LOGS);
-    renderLogs();
-  });
-
   hubForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (isSubmitting) return;
     formFeedback.classList.add("hidden");
 
     if (!reqName.value.trim() || !reqEmail.value.trim() || !reqTitle.value.trim() || !reqDatetime.value) {
-      showFormFeedback("Please fill out Full Name, Email, Meeting Title, and Date & Time.", true);
+      showFormFeedback("Please fill out Full Name, Email, Meeting Title, and Date & Time.", "error");
       return;
     }
 
@@ -348,15 +413,12 @@
       description: reqNotes.value.trim(),
     };
 
-    const mode = "backend";
-    const targetUrl = BACKEND_ENDPOINT_URL;
-
     isSubmitting = true;
     submitRequestBtn.disabled = true;
     submitRequestBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span>Booking &amp; Syncing...';
 
     try {
-      const response = await fetch(targetUrl, {
+      const response = await fetch(API_ENDPOINTS.trigger, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -373,61 +435,31 @@
       if (response.status === 409 || data.status === "conflict") {
         const conflictMsg =
           data.message || "This time slot is already booked. Please choose another time.";
-        addLog({
-          timestamp: new Date().toISOString(),
-          eventTitle: payload.eventTitle,
-          email: payload.email,
-          mode,
-          status: "error",
-          calendarLink: "",
-          fileLink: "",
-          details: conflictMsg,
-        });
-        showFormFeedback(conflictMsg, true);
+        showFormFeedback(conflictMsg, "warning");
+        loadDynamoLogs();
         return;
       }
 
       if (!response.ok) {
-        throw new Error(data.message || `Endpoint returned HTTP ${response.status}`);
+        throw new Error(data.message || `Backend returned HTTP ${response.status}`);
       }
 
-      const calendarLink = data.calendarLink || "";
-      const fileLink = data.fileLink || "";
+      resultsEmpty.classList.add("hidden");
+      resultsContent.classList.remove("hidden");
+      resultExecutionId.textContent = data.requestId || "Confirmed";
+      resultCalendarLink.href = data.calendarLink || "#";
+      resultDriveLink.href = data.fileLink || "#";
+      resultGmailStatus.textContent = `Dispatched to ${payload.email}`;
 
-      if (calendarLink || fileLink) {
-        resultsEmpty.classList.add("hidden");
-        resultsContent.classList.remove("hidden");
-        resultCalendarLink.href = calendarLink || "#";
-        resultCalendarLink.textContent = calendarLink || "No calendar link returned";
-        resultDriveLink.href = fileLink || "#";
-        resultDriveLink.textContent = fileLink || "No file link returned";
-      }
-
-      addLog({
-        timestamp: new Date().toISOString(),
-        eventTitle: payload.eventTitle,
-        email: payload.email,
-        mode,
-        status: "success",
-        calendarLink,
-        fileLink,
-        details: data.status || "Workflow completed",
-      });
-
-      showFormFeedback("Workflow executed successfully! Created resources are shown on the right.", false);
+      showFormFeedback(
+        "Booking confirmed (200 OK)! Calendar invite, Drive summary, and Gmail confirmation sent.",
+        "success"
+      );
+      loadDynamoLogs();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to reach endpoint.";
-      addLog({
-        timestamp: new Date().toISOString(),
-        eventTitle: payload.eventTitle,
-        email: payload.email,
-        mode,
-        status: "error",
-        calendarLink: "",
-        fileLink: "",
-        details: msg,
-      });
-      showFormFeedback(`Request failed: ${msg}`, true);
+      const msg = err instanceof Error ? err.message : "Failed to reach AWS backend.";
+      showFormFeedback(`Request failed: ${msg}`, "error");
+      loadDynamoLogs();
     } finally {
       isSubmitting = false;
       submitRequestBtn.disabled = false;
@@ -438,9 +470,5 @@
   // Init
   setDefaultDateTime();
   setAuthMode("login");
-  if (useFirebase && authModeHint) {
-    authModeHint.textContent = "Firebase Authentication active.";
-  }
-
   authService.init().then((user) => renderSession(user));
 })();

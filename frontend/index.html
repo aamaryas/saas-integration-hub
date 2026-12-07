@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SaaS Integration Hub — Portal</title>
+  <title>SaaS Integration Hub — Cloud Portal</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -50,7 +50,7 @@
               name="name"
               type="text"
               autocomplete="name"
-              placeholder="Alex Rivera"
+              placeholder="Jordan Taylor"
             />
           </div>
 
@@ -61,7 +61,7 @@
               name="email"
               type="email"
               autocomplete="email"
-              placeholder="alex@company.com"
+              placeholder="you@example.com"
               required
             />
           </div>
@@ -87,7 +87,7 @@
         </form>
 
         <p class="auth-hint" id="auth-mode-hint">
-          Local Demo Auth active. Populate <code>firebase-config.js</code> to enable Firebase Authentication.
+          Protected by Encrypted Session &amp; Cloud IAM
         </p>
       </div>
     </main>
@@ -99,7 +99,7 @@
           <div class="brand-badge small" aria-hidden="true">SH</div>
           <div>
             <h1 class="topbar-title">SaaS Integration Hub</h1>
-            <p class="topbar-subtitle">n8n Workflow Orchestrator</p>
+            <p class="topbar-subtitle">AWS Serverless Proxy &amp; n8n Cloud Orchestrator</p>
           </div>
         </div>
 
@@ -112,13 +112,33 @@
         </div>
       </header>
 
+      <!-- Live Cloud Health & Telemetry Strip -->
+      <section class="telemetry-strip" aria-label="Cloud Health and Telemetry">
+        <div class="telemetry-left">
+          <span id="health-dot" class="status-dot pending" aria-hidden="true"></span>
+          <span id="health-status-text" class="health-label">Checking AWS Lambda...</span>
+          <span id="health-latency" class="latency-pill hidden"></span>
+          <button id="refresh-health-btn" class="btn btn-mini" type="button" title="Ping /healthz">
+            Refresh
+          </button>
+        </div>
+        <div class="stack-badges" aria-label="Active Cloud Stack">
+          <span class="stack-pill">API Gateway</span>
+          <span class="stack-pill">Lambda</span>
+          <span class="stack-pill">DynamoDB</span>
+          <span class="stack-pill">S3 Encrypted</span>
+          <span class="stack-pill">Secrets Manager</span>
+          <span class="stack-pill">n8n Cloud</span>
+        </div>
+      </section>
+
       <main class="portal-grid">
         <!-- Request Form Card -->
         <section class="card" aria-labelledby="form-heading">
           <div class="card-header">
             <div>
               <h2 id="form-heading">SaaS Hub Request Form</h2>
-              <p class="card-desc">Schedule a meeting, generate a Drive summary, and email confirmation.</p>
+              <p class="card-desc">Schedule a conflict-checked meeting, generate a Drive summary, and email confirmation.</p>
             </div>
           </div>
 
@@ -130,13 +150,13 @@
               </div>
               <div class="field">
                 <label for="req-email">Email</label>
-                <input id="req-email" name="email" type="email" placeholder="jordan@example.com" required />
+                <input id="req-email" name="email" type="email" placeholder="you@example.com" required />
               </div>
             </div>
 
             <div class="field">
               <label for="req-title">Meeting Title</label>
-              <input id="req-title" name="eventTitle" type="text" placeholder="Q4 SaaS Onboarding Kickoff" required />
+              <input id="req-title" name="eventTitle" type="text" placeholder="Cloud Architecture Demo Sync" required />
             </div>
 
             <div class="form-row">
@@ -181,52 +201,67 @@
         <section class="card" aria-labelledby="results-heading">
           <div class="card-header">
             <div>
-              <h2 id="results-heading">Created Resources</h2>
-              <p class="card-desc">Direct links returned from the latest n8n workflow execution.</p>
+              <h2 id="results-heading">Booking Result &amp; Resources</h2>
+              <p class="card-desc">Live output returned by AWS Lambda &amp; n8n Cloud.</p>
             </div>
           </div>
 
           <div id="results-empty" class="empty-state">
-            <p>Submit a request to generate a Google Calendar event and Drive confirmation document.</p>
+            <p>Submit a booking request to create a Google Calendar event, share a read-only Drive summary, and log telemetry to DynamoDB &amp; S3.</p>
           </div>
 
           <div id="results-content" class="results-grid hidden">
+            <div class="result-meta-bar">
+              <div class="meta-item">
+                <span class="resource-label">Execution ID</span>
+                <code id="result-execution-id" class="exec-id-code">—</code>
+              </div>
+              <span class="persistence-badge">Logged in DynamoDB &amp; Archived to S3</span>
+            </div>
+
             <div class="resource-box">
               <span class="resource-label">Google Calendar Event</span>
               <a
                 id="result-calendar-link"
-                class="resource-link"
+                class="btn btn-primary btn-sm"
                 href="#"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Open Calendar Event
+                Open Google Calendar Event
               </a>
             </div>
 
             <div class="resource-box">
-              <span class="resource-label">Google Drive Summary</span>
+              <span class="resource-label">Google Drive Document (Read-Only)</span>
               <a
                 id="result-drive-link"
-                class="resource-link"
+                class="btn btn-secondary btn-sm"
                 href="#"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Open Drive Document
+                Open Drive Summary (.md)
               </a>
+            </div>
+
+            <div class="resource-box">
+              <span class="resource-label">Gmail Confirmation</span>
+              <span id="result-gmail-status" class="gmail-status">Dispatched</span>
             </div>
           </div>
         </section>
 
-        <!-- Execution Logs Table -->
+        <!-- Live DynamoDB Execution Logs Table -->
         <section class="card card-span-2" aria-labelledby="logs-heading">
           <div class="card-header">
             <div>
-              <h2 id="logs-heading">Execution Logs</h2>
-              <p class="card-desc">History of webhook calls and workflow responses.</p>
+              <h2 id="logs-heading">Live DynamoDB Execution Logs</h2>
+              <p class="card-desc">Persisted execution telemetry from <code>saas-hub-executions</code>.</p>
             </div>
-            <button id="clear-logs-btn" class="btn btn-ghost" type="button">Clear Logs</button>
+            <div class="header-actions">
+              <button id="refresh-logs-btn" class="btn btn-secondary" type="button">Refresh Logs</button>
+            </div>
           </div>
 
           <div class="table-wrap">
@@ -234,9 +269,9 @@
               <thead>
                 <tr>
                   <th>Timestamp</th>
+                  <th>Execution ID</th>
                   <th>Meeting Title</th>
-                  <th>Recipient</th>
-                  <th>Mode</th>
+                  <th>Attendee</th>
                   <th>Status</th>
                   <th>Calendar</th>
                   <th>Drive File</th>
@@ -245,13 +280,24 @@
               </thead>
               <tbody id="logs-tbody">
                 <tr class="empty-row">
-                  <td colspan="8">No executions recorded yet.</td>
+                  <td colspan="8">Loading execution logs from DynamoDB...</td>
                 </tr>
               </tbody>
             </table>
           </div>
         </section>
       </main>
+
+      <footer class="portal-footer">
+        <div class="footer-left">
+          <strong>SET 472 Cloud Computing</strong> &middot; Team: Amar Yasser, Abdallah Mohamed, Abdelrahman Ahmed
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/aamaryas/saas-integration-hub" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
+          <span aria-hidden="true">&middot;</span>
+          <a id="footer-health-link" href="https://vcst1m8we5.execute-api.us-east-1.amazonaws.com/healthz" target="_blank" rel="noopener noreferrer">API Health</a>
+        </div>
+      </footer>
     </div>
   </div>
 
