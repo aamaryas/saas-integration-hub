@@ -135,3 +135,11 @@ Run concurrent requests against the AWS API Gateway endpoint and observe **API G
 cd load-test
 node load-test.js --url https://YOUR_API_GATEWAY_URL/healthz --method GET --concurrency 25 --requests 500
 ```
+
+---
+
+## Team & Contributors
+
+- **Amar Yasser** ([@aamaryas](https://github.com/aamaryas))
+- **Abdallah Mohamed** ([@Abdallahabohegazy](https://github.com/Abdallahabohegazy))
+- **Abdelrahman Ahmed** ([@abodakhairat5](https://github.com/abodakhairat5))
