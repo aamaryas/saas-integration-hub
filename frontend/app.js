@@ -4,11 +4,7 @@
   const hubConfig = window.HUB_CONFIG || {};
   const backendBase = (hubConfig.backendBaseUrl || "http://localhost:8080").replace(/\/$/, "");
 
-  const ENDPOINT_URLS = {
-    "n8n-cloud": hubConfig.n8nCloudWebhookUrl || "https://your-instance.app.n8n.cloud/webhook/saas-hub-trigger",
-    backend: `${backendBase}/api/trigger`,
-    "n8n-local": hubConfig.n8nLocalTestUrl || "http://localhost:5678/webhook-test/saas-hub-trigger",
-  };
+  const BACKEND_ENDPOINT_URL = `${backendBase}/api/trigger`;
 
   const STORAGE_KEYS = {
     USERS: "saas_hub_users",
@@ -138,8 +134,6 @@
 
   const userDisplayEmail = document.getElementById("user-display-email");
   const logoutBtn = document.getElementById("logout-btn");
-  const webhookModeSelect = document.getElementById("webhook-mode");
-  const webhookUrlDisplay = document.getElementById("webhook-url-display");
 
   const hubForm = document.getElementById("hub-request-form");
   const reqName = document.getElementById("req-name");
@@ -320,10 +314,6 @@
     renderSession(null);
   });
 
-  webhookModeSelect.addEventListener("change", () => {
-    webhookUrlDisplay.textContent = ENDPOINT_URLS[webhookModeSelect.value];
-  });
-
   resetFormBtn.addEventListener("click", () => {
     hubForm.reset();
     setDefaultDateTime();
@@ -358,8 +348,8 @@
       description: reqNotes.value.trim(),
     };
 
-    const mode = webhookModeSelect.value;
-    const targetUrl = ENDPOINT_URLS[mode];
+    const mode = "backend";
+    const targetUrl = BACKEND_ENDPOINT_URL;
 
     isSubmitting = true;
     submitRequestBtn.disabled = true;
@@ -448,7 +438,6 @@
   // Init
   setDefaultDateTime();
   setAuthMode("login");
-  webhookUrlDisplay.textContent = ENDPOINT_URLS[webhookModeSelect.value];
   if (useFirebase && authModeHint) {
     authModeHint.textContent = "Firebase Authentication active.";
   }

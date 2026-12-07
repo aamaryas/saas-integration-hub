@@ -289,35 +289,6 @@ body {
   outline-offset: 2px;
 }
 
-.webhook-bar {
-  background: var(--surface-muted);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 0.875rem;
-  margin-bottom: 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-}
-
-.webhook-url-preview {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  font-size: 0.8rem;
-}
-
-.label-muted {
-  font-weight: 700;
-  color: var(--primary);
-}
-
-.webhook-url-preview code {
-  word-break: break-all;
-  color: var(--text-muted);
-}
-
 .form-actions {
   display: flex;
   flex-wrap: wrap;

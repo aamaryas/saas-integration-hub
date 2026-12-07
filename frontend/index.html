@@ -122,21 +122,6 @@
             </div>
           </div>
 
-          <div class="webhook-bar">
-            <div class="field inline-field">
-              <label for="webhook-mode">Target Endpoint</label>
-              <select id="webhook-mode" name="webhookMode">
-                <option value="backend" selected>AWS Lambda Backend Proxy (/api/trigger)</option>
-                <option value="n8n-cloud">n8n Cloud Direct (your-instance.app.n8n.cloud)</option>
-                <option value="n8n-local">n8n Local Test (localhost:5678)</option>
-              </select>
-            </div>
-            <div class="webhook-url-preview" title="Target Webhook URL">
-              <span class="label-muted">POST</span>
-              <code id="webhook-url-display">https://your-instance.app.n8n.cloud/webhook/saas-hub-trigger</code>
-            </div>
-          </div>
-
           <form id="hub-request-form" class="form-stack" novalidate>
             <div class="form-row">
               <div class="field">
