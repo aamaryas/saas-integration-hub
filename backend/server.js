@@ -169,6 +169,17 @@ function validateTriggerPayload(body) {
       return `Missing required field: ${field}`;
     }
   }
+  const startMs = Date.parse(String(body.startTime).trim());
+  const endMs = Date.parse(String(body.endTime).trim());
+  if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
+    return "Invalid startTime or endTime format.";
+  }
+  if (startMs < Date.now() - 60_000) {
+    return "Cannot schedule a meeting in the past. Please choose a future date and time.";
+  }
+  if (endMs <= startMs) {
+    return "endTime must be after startTime.";
+  }
   return null;
 }
 
@@ -225,7 +236,11 @@ function createApp(options = {}) {
   app.post("/api/trigger", async (req, res) => {
     const validationError = validateTriggerPayload(req.body);
     if (validationError) {
-      return res.status(400).json({ status: "error", message: validationError });
+      return res.status(400).json({
+        status: "error",
+        error: validationError,
+        message: validationError,
+      });
     }
 
     const requestId = crypto.randomUUID();
@@ -244,6 +259,8 @@ function createApp(options = {}) {
     const baseRecord = {
       id: requestId,
       createdAt: new Date(startedAt).toISOString(),
+      startTime: payload.startTime,
+      endTime: payload.endTime,
       eventTitle: payload.eventTitle,
       email: payload.email,
       name: payload.name,

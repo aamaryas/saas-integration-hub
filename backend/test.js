@@ -46,6 +46,39 @@ describe("SaaS Integration Hub AWS Backend Proxy", () => {
     }
   });
 
+  it("rejects past startTime timestamps with 400 without calling n8n", async () => {
+    let calledWebhook = false;
+    const { server, baseUrl } = await startTestServer({
+      webhookUrl: "https://example.invalid/webhook",
+      fetchImpl: async () => {
+        calledWebhook = true;
+        return new Response("{}", { status: 200 });
+      },
+    });
+    try {
+      const pastStart = new Date(Date.now() - 2 * 3600_000).toISOString();
+      const pastEnd = new Date(Date.now() - 1 * 3600_000).toISOString();
+      const res = await fetch(`${baseUrl}/api/trigger`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "Alex Rivera",
+          email: "alex@example.com",
+          eventTitle: "Past Meeting Attempt",
+          startTime: pastStart,
+          endTime: pastEnd,
+        }),
+      });
+      assert.equal(res.status, 400);
+      const body = await res.json();
+      assert.equal(body.status, "error");
+      assert.match(body.error, /Cannot schedule a meeting in the past/i);
+      assert.equal(calledWebhook, false);
+    } finally {
+      server.close();
+    }
+  });
+
   it("propagates 409 conflict when calendar slot is already booked", async () => {
     const mockFetch = async () =>
       new Response(
@@ -62,6 +95,8 @@ describe("SaaS Integration Hub AWS Backend Proxy", () => {
     });
 
     try {
+      const futureStart = new Date(Date.now() + 24 * 3600_000).toISOString();
+      const futureEnd = new Date(Date.now() + 25 * 3600_000).toISOString();
       const res = await fetch(`${baseUrl}/api/trigger`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -69,8 +104,8 @@ describe("SaaS Integration Hub AWS Backend Proxy", () => {
           name: "Alex Rivera",
           email: "alex@example.com",
           eventTitle: "Duplicate Slot Test",
-          startTime: "2026-12-09T10:00:00.000Z",
-          endTime: "2026-12-09T11:00:00.000Z",
+          startTime: futureStart,
+          endTime: futureEnd,
         }),
       });
       assert.equal(res.status, 409);
@@ -104,6 +139,8 @@ describe("SaaS Integration Hub AWS Backend Proxy", () => {
     });
 
     try {
+      const futureStart = new Date(Date.now() + 26 * 3600_000).toISOString();
+      const futureEnd = new Date(Date.now() + 27 * 3600_000).toISOString();
       const res = await fetch(`${baseUrl}/api/trigger`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -111,8 +148,8 @@ describe("SaaS Integration Hub AWS Backend Proxy", () => {
           name: "Alex Rivera",
           email: "alex@example.com",
           eventTitle: "Quarterly Enterprise Sync",
-          startTime: "2026-12-09T10:00:00.000Z",
-          endTime: "2026-12-09T11:00:00.000Z",
+          startTime: futureStart,
+          endTime: futureEnd,
           description: "AWS architecture walkthrough",
         }),
       });

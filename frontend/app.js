@@ -223,18 +223,17 @@
   const guestHandle = (urlParams.get("book") || "").trim();
   const isGuestMode = Boolean(guestHandle);
 
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  tomorrow.setHours(0, 0, 0, 0);
+  const todayInit = new Date();
+  todayInit.setHours(0, 0, 0, 0);
 
   let authMode = "login";
   let isSubmitting = false;
   let activeUser = null;
   let selectedDuration = 60;
-  let selectedDate = new Date(tomorrow);
+  let selectedDate = new Date(todayInit);
   let viewYear = selectedDate.getFullYear();
   let viewMonth = selectedDate.getMonth();
-  let selectedHour = 10;
+  let selectedHour = null;
   let allServerLogs = [];
   let userScopedLogs = [];
   let currentFilteredLogs = [];
@@ -334,19 +333,86 @@
     return `${String(hour24).padStart(2, "0")}:00`;
   }
 
-  function getBookedHoursForDate(dateKey) {
-    const booked = new Set();
+  function getSlotStartMs(date, hour24) {
+    return new Date(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate(),
+      hour24,
+      0,
+      0,
+      0
+    ).getTime();
+  }
+
+  function isSlotInPast(date, hour24) {
+    return getSlotStartMs(date, hour24) <= Date.now() + 5 * 60 * 1000;
+  }
+
+  function isSlotBooked(date, hour24, durationMinutes) {
+    const slotStartMs = getSlotStartMs(date, hour24);
+    const slotEndMs = slotStartMs + Number(durationMinutes || 60) * 60 * 1000;
+
     for (const log of allServerLogs) {
       if (log.status !== "success") continue;
-      const rawTime = log.startTime || log.createdAt;
-      if (!rawTime) continue;
-      const dt = new Date(rawTime);
-      if (Number.isNaN(dt.getTime())) continue;
-      if (toDateKey(dt) === dateKey) {
-        booked.add(dt.getHours());
+      const rawStart = log.startTime || log.createdAt;
+      if (!rawStart) continue;
+      const bStart = new Date(rawStart).getTime();
+      if (Number.isNaN(bStart)) continue;
+      let bEnd = log.endTime ? new Date(log.endTime).getTime() : bStart + 60 * 60 * 1000;
+      if (Number.isNaN(bEnd) || bEnd <= bStart) {
+        bEnd = bStart + 60 * 60 * 1000;
+      }
+      if (slotStartMs < bEnd && slotEndMs > bStart) {
+        return true;
       }
     }
-    return booked;
+    return false;
+  }
+
+  function findFirstAvailableHour(date, durationMinutes) {
+    for (const hour of TIME_SLOT_HOURS) {
+      if (!isSlotInPast(date, hour) && !isSlotBooked(date, hour, durationMinutes)) {
+        return hour;
+      }
+    }
+    return null;
+  }
+
+  function selectNextAvailableSlot(startFromDate) {
+    const base = new Date(startFromDate);
+    base.setHours(0, 0, 0, 0);
+    const todayFloor = new Date();
+    todayFloor.setHours(0, 0, 0, 0);
+    if (base < todayFloor) {
+      base.setTime(todayFloor.getTime());
+    }
+
+    for (let offset = 0; offset < 60; offset += 1) {
+      const candidate = new Date(base);
+      candidate.setDate(base.getDate() + offset);
+      const openHour = findFirstAvailableHour(candidate, selectedDuration);
+      if (openHour !== null) {
+        selectedDate = candidate;
+        viewYear = candidate.getFullYear();
+        viewMonth = candidate.getMonth();
+        selectedHour = openHour;
+        return true;
+      }
+    }
+
+    selectedHour = null;
+    return false;
+  }
+
+  function updateSubmitState() {
+    if (!submitRequestBtn) return;
+    const valid =
+      !isSubmitting &&
+      selectedHour !== null &&
+      !isSlotInPast(selectedDate, selectedHour) &&
+      !isSlotBooked(selectedDate, selectedHour, selectedDuration);
+    submitRequestBtn.disabled = !valid;
   }
 
   function renderCalendar() {
@@ -388,6 +454,7 @@
       } else {
         btn.addEventListener("click", () => {
           selectedDate = cellDate;
+          selectedHour = findFirstAvailableHour(selectedDate, selectedDuration);
           renderCalendar();
           renderTimeSlots();
         });
@@ -404,28 +471,23 @@
       day: "numeric",
     });
 
-    const dateKey = toDateKey(selectedDate);
-    const bookedHours = getBookedHoursForDate(dateKey);
-
-    const now = new Date();
-    const isTodaySelected = toDateKey(now) === dateKey;
-
-    if (bookedHours.has(selectedHour) || (isTodaySelected && selectedHour <= now.getHours())) {
-      const firstOpen = TIME_SLOT_HOURS.find(
-        (h) => !bookedHours.has(h) && !(isTodaySelected && h <= now.getHours())
-      );
-      if (firstOpen !== undefined) selectedHour = firstOpen;
+    if (
+      selectedHour === null ||
+      isSlotInPast(selectedDate, selectedHour) ||
+      isSlotBooked(selectedDate, selectedHour, selectedDuration)
+    ) {
+      selectedHour = findFirstAvailableHour(selectedDate, selectedDuration);
     }
 
     timeSlotsList.innerHTML = "";
     for (const hour of TIME_SLOT_HOURS) {
-      const isBooked = bookedHours.has(hour);
-      const isPastHour = isTodaySelected && hour <= now.getHours();
+      const isBooked = isSlotBooked(selectedDate, hour, selectedDuration);
+      const isPast = isSlotInPast(selectedDate, hour);
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "slot-btn";
       btn.setAttribute("role", "radio");
-      btn.setAttribute("aria-checked", String(selectedHour === hour && !isBooked && !isPastHour));
+      btn.setAttribute("aria-checked", String(selectedHour === hour && !isBooked && !isPast));
 
       const labelSpan = document.createElement("span");
       labelSpan.textContent = formatSlotHour(hour);
@@ -438,7 +500,7 @@
         tag.className = "slot-booked-tag";
         tag.textContent = "Booked";
         btn.appendChild(tag);
-      } else if (isPastHour) {
+      } else if (isPast) {
         btn.disabled = true;
       } else {
         if (selectedHour === hour) btn.classList.add("is-selected");
@@ -450,6 +512,8 @@
 
       timeSlotsList.appendChild(btn);
     }
+
+    updateSubmitState();
   }
 
   function selectPreset(presetKey, forceFill = false) {
@@ -469,6 +533,8 @@
     if (forceFill || !currentNotes || PRESET_NOTES.has(currentNotes)) {
       reqNotes.value = preset.notes;
     }
+
+    renderTimeSlots();
   }
 
   function switchView(viewName) {
@@ -772,6 +838,14 @@
       }
       const data = await res.json();
       allServerLogs = data.logs || [];
+      if (
+        selectedHour === null ||
+        isSlotInPast(selectedDate, selectedHour) ||
+        isSlotBooked(selectedDate, selectedHour, selectedDuration)
+      ) {
+        selectNextAvailableSlot(selectedDate);
+        renderCalendar();
+      }
       renderTimeSlots();
 
       if (!isGuestMode) {
@@ -808,6 +882,7 @@
     scheduleHeading.textContent = `Book a meeting with ${formattedName}`;
     switchView("schedule");
 
+    selectNextAvailableSlot(new Date());
     renderCalendar();
     renderTimeSlots();
     loadServerLogs();
@@ -832,6 +907,7 @@
       if (!reqName.value && cleanName) reqName.value = cleanName;
       if (!reqEmail.value && user.email) reqEmail.value = user.email;
       switchView("schedule");
+      selectNextAvailableSlot(new Date());
       renderCalendar();
       renderTimeSlots();
       checkBackendHealth();
@@ -964,11 +1040,8 @@
 
   resetFormBtn.addEventListener("click", () => {
     hubForm.reset();
-    selectedDate = new Date(tomorrow);
-    viewYear = selectedDate.getFullYear();
-    viewMonth = selectedDate.getMonth();
-    selectedHour = 10;
     selectPreset("strategy-session", true);
+    selectNextAvailableSlot(new Date());
     renderCalendar();
     renderTimeSlots();
     formFeedback.classList.add("hidden");
@@ -984,6 +1057,16 @@
       return;
     }
 
+    if (
+      selectedHour === null ||
+      isSlotInPast(selectedDate, selectedHour) ||
+      isSlotBooked(selectedDate, selectedHour, selectedDuration)
+    ) {
+      showFormFeedback("Please select a future time slot.", "danger");
+      updateSubmitState();
+      return;
+    }
+
     const startDate = new Date(
       selectedDate.getFullYear(),
       selectedDate.getMonth(),
@@ -993,6 +1076,11 @@
       0,
       0
     );
+    if (startDate.getTime() <= Date.now() + 5 * 60 * 1000) {
+      showFormFeedback("Please select a future time slot.", "danger");
+      renderTimeSlots();
+      return;
+    }
     const endDate = new Date(startDate.getTime() + selectedDuration * 60 * 1000);
 
     const payload = {
@@ -1032,7 +1120,7 @@
       }
 
       if (!response.ok) {
-        throw new Error(data.message || `Request failed (${response.status})`);
+        throw new Error(data.error || data.message || `Request failed (${response.status})`);
       }
 
       latestBooking = {
@@ -1046,12 +1134,31 @@
         fileLink: data.fileLink || "",
       };
 
+      const bookedHour = selectedHour;
+      allServerLogs.unshift({
+        id: latestBooking.id,
+        createdAt: new Date().toISOString(),
+        startTime: payload.startTime,
+        endTime: payload.endTime,
+        eventTitle: payload.eventTitle,
+        email: payload.email,
+        name: payload.name,
+        description: payload.description,
+        status: "success",
+        calendarLink: latestBooking.calendarLink,
+        fileLink: latestBooking.fileLink,
+      });
+
       confirmTitle.textContent = payload.eventTitle;
       confirmId.textContent = latestBooking.id;
-      confirmMeta.textContent = `${startDate.toLocaleDateString()} · ${formatSlotHour(selectedHour)} · ${selectedDuration}m · ${payload.email}`;
+      confirmMeta.textContent = `${startDate.toLocaleDateString()} · ${formatSlotHour(bookedHour)} · ${selectedDuration}m · ${payload.email}`;
       confirmCalendarLink.href = latestBooking.calendarLink || "#";
       confirmDriveLink.href = latestBooking.fileLink || "#";
       confirmationCard.classList.remove("hidden");
+
+      selectNextAvailableSlot(selectedDate);
+      renderCalendar();
+      renderTimeSlots();
 
       showFormFeedback("Meeting scheduled and confirmation dispatched.", "success");
       loadServerLogs();
@@ -1061,8 +1168,8 @@
       loadServerLogs();
     } finally {
       isSubmitting = false;
-      submitRequestBtn.disabled = false;
       submitRequestBtn.textContent = "Schedule meeting";
+      updateSubmitState();
     }
   });
 
