@@ -18,19 +18,19 @@
 
   const PRESETS = {
     "quick-sync": {
-      duration: "15",
-      title: "Quick Alignment Sync",
-      notes: "Agenda:\n- Status check-in\n- Immediate blockers\n- Next action owners",
+      duration: 15,
+      title: "Quick Sync",
+      notes: "Agenda:\n- Status check-in\n- Blockers\n- Next steps",
     },
     "product-demo": {
-      duration: "30",
-      title: "Platform Walkthrough & Q&A",
-      notes: "Agenda:\n- Live workflow walkthrough\n- Integration requirements\n- Open Q&A",
+      duration: 30,
+      title: "Product Demo",
+      notes: "Agenda:\n- Platform walkthrough\n- Integration review\n- Q&A",
     },
     "strategy-session": {
-      duration: "60",
-      title: "Architecture & Roadmap Strategy",
-      notes: "Agenda:\n- Objectives & milestones\n- Technical architecture review\n- Delivery timeline",
+      duration: 60,
+      title: "Strategy Session",
+      notes: "Agenda:\n- Goals & scope\n- Architecture review\n- Milestones",
     },
   };
 
@@ -68,7 +68,7 @@
       const users = this.getUsers();
       const match = users.find((u) => u.email === normalized && u.password === password);
       if (!match) {
-        throw new Error("Invalid email or password. Register first if you are a new user.");
+        throw new Error("Invalid email or password.");
       }
       const session = { name: match.name, email: match.email };
       localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
@@ -143,7 +143,8 @@
   // DOM Elements
   const toastContainer = document.getElementById("toast-container");
   const authView = document.getElementById("auth-view");
-  const portalView = document.getElementById("portal-view");
+  const portalShell = document.getElementById("app-shell-portal");
+
   const tabLogin = document.getElementById("tab-login");
   const tabRegister = document.getElementById("tab-register");
   const authForm = document.getElementById("auth-form");
@@ -156,59 +157,66 @@
 
   const themeToggleBtn = document.getElementById("theme-toggle-btn");
   const authThemeToggleBtn = document.getElementById("auth-theme-toggle-btn");
-  const shareLinkBtn = document.getElementById("share-link-btn");
-  const userPill = document.getElementById("user-pill");
-  const userDisplayEmail = document.getElementById("user-display-email");
-  const logoutBtn = document.getElementById("logout-btn");
-  const guestSigninBtn = document.getElementById("guest-signin-btn");
+  const guestThemeToggleBtn = document.getElementById("guest-theme-toggle-btn");
+  const themeLabel = document.getElementById("theme-label");
 
-  const guestHero = document.getElementById("guest-hero");
-  const guestHeroTitle = document.getElementById("guest-hero-title");
-  const telemetryStrip = document.getElementById("telemetry-strip");
-  const bookingsSection = document.getElementById("bookings-section");
+  const navSchedule = document.getElementById("nav-schedule");
+  const navBookings = document.getElementById("nav-bookings");
+  const navPublicLink = document.getElementById("nav-public-link");
+  const navBookingsCount = document.getElementById("nav-bookings-count");
 
+  const healthStatusBtn = document.getElementById("health-status-btn");
   const healthDot = document.getElementById("health-dot");
   const healthStatusText = document.getElementById("health-status-text");
   const healthLatency = document.getElementById("health-latency");
-  const refreshHealthBtn = document.getElementById("refresh-health-btn");
 
-  const bookingCard = document.getElementById("booking-card");
-  const presetCards = document.querySelectorAll(".preset-card");
-  const timezoneText = document.getElementById("timezone-text");
-  const calPrevBtn = document.getElementById("cal-prev-btn");
-  const calNextBtn = document.getElementById("cal-next-btn");
-  const calMonthLabel = document.getElementById("cal-month-label");
-  const calDays = document.getElementById("cal-days");
-  const selectedDateLabel = document.getElementById("selected-date-label");
-  const timeSlotsGrid = document.getElementById("time-slots-grid");
+  const userDisplayEmail = document.getElementById("user-display-email");
+  const logoutBtn = document.getElementById("logout-btn");
 
+  const guestTopbar = document.getElementById("guest-topbar");
+  const guestTopbarLabel = document.getElementById("guest-topbar-label");
+  const guestSigninBtn = document.getElementById("guest-signin-btn");
+
+  const viewSchedule = document.getElementById("view-schedule");
+  const viewBookings = document.getElementById("view-bookings");
+  const scheduleHeading = document.getElementById("schedule-heading");
+
+  const confirmationCard = document.getElementById("confirmation-card");
+  const confirmTitle = document.getElementById("confirm-title");
+  const confirmId = document.getElementById("confirm-id");
+  const confirmMeta = document.getElementById("confirm-meta");
+  const confirmCalendarLink = document.getElementById("confirm-calendar-link");
+  const confirmDriveLink = document.getElementById("confirm-drive-link");
+  const confirmIcsBtn = document.getElementById("confirm-ics-btn");
+  const confirmCopyDocBtn = document.getElementById("confirm-copy-doc-btn");
+  const confirmCloseBtn = document.getElementById("confirm-close-btn");
+
+  const presetBtns = document.querySelectorAll("#preset-group .segmented-btn");
   const hubForm = document.getElementById("hub-request-form");
+  const reqTitle = document.getElementById("req-title");
   const reqName = document.getElementById("req-name");
   const reqEmail = document.getElementById("req-email");
-  const reqTitle = document.getElementById("req-title");
-  const reqDuration = document.getElementById("req-duration");
   const reqNotes = document.getElementById("req-notes");
   const formFeedback = document.getElementById("form-feedback");
   const submitRequestBtn = document.getElementById("submit-request-btn");
   const resetFormBtn = document.getElementById("reset-form-btn");
 
-  const resultsEmpty = document.getElementById("results-empty");
-  const resultsContent = document.getElementById("results-content");
-  const resultExecutionId = document.getElementById("result-execution-id");
-  const resultCalendarLink = document.getElementById("result-calendar-link");
-  const resultDriveLink = document.getElementById("result-drive-link");
-  const resultGmailStatus = document.getElementById("result-gmail-status");
-  const resultIcsBtn = document.getElementById("result-ics-btn");
-  const resultCopyDriveBtn = document.getElementById("result-copy-drive-btn");
+  const calPrevBtn = document.getElementById("cal-prev-btn");
+  const calNextBtn = document.getElementById("cal-next-btn");
+  const calMonthLabel = document.getElementById("cal-month-label");
+  const calDays = document.getElementById("cal-days");
+  const selectedDateLabel = document.getElementById("selected-date-label");
+  const timezoneText = document.getElementById("timezone-text");
+  const timeSlotsList = document.getElementById("time-slots-list");
 
-  const logsTbody = document.getElementById("logs-tbody");
   const refreshLogsBtn = document.getElementById("refresh-logs-btn");
-  const logsSearchInput = document.getElementById("logs-search-input");
-  const filterPills = document.querySelectorAll(".filter-pill");
   const exportCsvBtn = document.getElementById("export-csv-btn");
   const kpiTotal = document.getElementById("kpi-total");
   const kpiConfirmed = document.getElementById("kpi-confirmed");
   const kpiConflicts = document.getElementById("kpi-conflicts");
+  const logsSearchInput = document.getElementById("logs-search-input");
+  const statusFilterBtns = document.querySelectorAll("[data-status-filter]");
+  const logsTbody = document.getElementById("logs-tbody");
 
   // State
   const urlParams = new URLSearchParams(window.location.search);
@@ -222,6 +230,7 @@
   let authMode = "login";
   let isSubmitting = false;
   let activeUser = null;
+  let selectedDuration = 60;
   let selectedDate = new Date(tomorrow);
   let viewYear = selectedDate.getFullYear();
   let viewMonth = selectedDate.getMonth();
@@ -241,7 +250,7 @@
     toastContainer.appendChild(toast);
     setTimeout(() => {
       toast.remove();
-    }, 2600);
+    }, 2400);
   }
 
   async function copyText(text, successMsg) {
@@ -266,7 +275,10 @@
     const resolved = theme === "dark" ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", resolved);
     localStorage.setItem(STORAGE_KEYS.THEME, resolved);
-    for (const btn of [themeToggleBtn, authThemeToggleBtn]) {
+    if (themeLabel) {
+      themeLabel.textContent = resolved === "dark" ? "Light mode" : "Dark mode";
+    }
+    for (const btn of [themeToggleBtn, authThemeToggleBtn, guestThemeToggleBtn]) {
       if (!btn) continue;
       const sun = btn.querySelector(".icon-sun");
       const moon = btn.querySelector(".icon-moon");
@@ -285,24 +297,18 @@
     applyTheme(current === "dark" ? "light" : "dark");
   }
 
-  function formatTimezone() {
+  function detectTimezone() {
     try {
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-      const offsetMin = -new Date().getTimezoneOffset();
-      const sign = offsetMin >= 0 ? "+" : "-";
-      const absHours = Math.floor(Math.abs(offsetMin) / 60);
-      const absMins = Math.abs(offsetMin) % 60;
-      const gmt = absMins
-        ? `GMT${sign}${absHours}:${String(absMins).padStart(2, "0")}`
-        : `GMT${sign}${absHours}`;
-      return `${tz} (${gmt})`;
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
     } catch {
-      return "UTC (GMT+0)";
+      return "UTC";
     }
   }
 
   function deriveDisplayName(user) {
-    if (user.name && user.name.trim()) return user.name.trim();
+    if (user.name && user.name.trim() && user.name.trim().toLowerCase() !== "a mar") {
+      return user.name.trim();
+    }
     const localPart = (user.email || "").split("@")[0] || "";
     return localPart
       .replace(/[._-]+/g, " ")
@@ -324,10 +330,8 @@
     return `${y}-${m}-${d}`;
   }
 
-  function formatHourLabel(hour24) {
-    const suffix = hour24 >= 12 ? "PM" : "AM";
-    const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
-    return `${String(hour12).padStart(2, "0")}:00 ${suffix}`;
+  function formatSlotHour(hour24) {
+    return `${String(hour24).padStart(2, "0")}:00`;
   }
 
   function getBookedHoursForDate(dateKey) {
@@ -393,7 +397,7 @@
   }
 
   function renderTimeSlots() {
-    if (!timeSlotsGrid || !selectedDateLabel) return;
+    if (!timeSlotsList || !selectedDateLabel) return;
     selectedDateLabel.textContent = selectedDate.toLocaleDateString(undefined, {
       weekday: "short",
       month: "short",
@@ -413,7 +417,7 @@
       if (firstOpen !== undefined) selectedHour = firstOpen;
     }
 
-    timeSlotsGrid.innerHTML = "";
+    timeSlotsList.innerHTML = "";
     for (const hour of TIME_SLOT_HOURS) {
       const isBooked = bookedHours.has(hour);
       const isPastHour = isTodaySelected && hour <= now.getHours();
@@ -424,7 +428,7 @@
       btn.setAttribute("aria-checked", String(selectedHour === hour && !isBooked && !isPastHour));
 
       const labelSpan = document.createElement("span");
-      labelSpan.textContent = formatHourLabel(hour);
+      labelSpan.textContent = formatSlotHour(hour);
       btn.appendChild(labelSpan);
 
       if (isBooked) {
@@ -444,17 +448,17 @@
         });
       }
 
-      timeSlotsGrid.appendChild(btn);
+      timeSlotsList.appendChild(btn);
     }
   }
 
   function selectPreset(presetKey, forceFill = false) {
     const preset = PRESETS[presetKey];
     if (!preset) return;
-    presetCards.forEach((card) => {
-      card.classList.toggle("active", card.dataset.preset === presetKey);
+    selectedDuration = preset.duration;
+    presetBtns.forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.preset === presetKey);
     });
-    reqDuration.value = preset.duration;
 
     const currentTitle = reqTitle.value.trim();
     if (forceFill || !currentTitle || PRESET_TITLES.has(currentTitle)) {
@@ -467,6 +471,14 @@
     }
   }
 
+  function switchView(viewName) {
+    const showBookings = viewName === "bookings" && !isGuestMode;
+    viewSchedule.classList.toggle("hidden", showBookings);
+    viewBookings.classList.toggle("hidden", !showBookings);
+    navSchedule.classList.toggle("active", !showBookings);
+    navBookings.classList.toggle("active", showBookings);
+  }
+
   function setAuthMode(mode) {
     authMode = mode;
     const isRegister = mode === "register";
@@ -477,16 +489,14 @@
     authNameGroup.classList.toggle("hidden", !isRegister);
     authNameInput.required = isRegister;
     authPasswordInput.autocomplete = isRegister ? "new-password" : "current-password";
-    authSubmitBtn.textContent = isRegister ? "Create Account" : "Sign In";
     authError.classList.add("hidden");
   }
 
   async function checkBackendHealth() {
     if (!healthDot || !healthStatusText) return;
-    healthDot.className = "status-dot pending";
-    healthStatusText.textContent = "Checking service status...";
+    healthDot.className = "dot dot-pending";
+    healthStatusText.textContent = "Checking";
     healthLatency.classList.add("hidden");
-    refreshHealthBtn.disabled = true;
 
     const started = performance.now();
     try {
@@ -496,15 +506,13 @@
         throw new Error(`HTTP ${res.status}`);
       }
       await res.json();
-      healthDot.className = "status-dot";
-      healthStatusText.textContent = "All Systems Operational · Calendar, Drive & Email Sync Ready";
-      healthLatency.textContent = `${elapsedMs} ms`;
+      healthDot.className = "dot dot-online";
+      healthStatusText.textContent = "Operational";
+      healthLatency.textContent = `${elapsedMs}ms`;
       healthLatency.classList.remove("hidden");
-    } catch (err) {
-      healthDot.className = "status-dot offline";
-      healthStatusText.textContent = `Service Unavailable (${err.message || "Error"})`;
-    } finally {
-      refreshHealthBtn.disabled = false;
+    } catch {
+      healthDot.className = "dot dot-offline";
+      healthStatusText.textContent = "Offline";
     }
   }
 
@@ -514,7 +522,7 @@
 
   function downloadIcs(booking) {
     const start = booking.startTime ? new Date(booking.startTime) : new Date(booking.createdAt || Date.now());
-    const durationMin = Number(booking.durationMinutes || reqDuration.value || 60);
+    const durationMin = Number(booking.durationMinutes || selectedDuration || 60);
     const end = booking.endTime ? new Date(booking.endTime) : new Date(start.getTime() + durationMin * 60000);
     const uid = `${booking.id || Date.now()}@saas-integration-hub`;
     const summary = (booking.eventTitle || "Scheduled Meeting").replace(/[\r\n]+/g, " ");
@@ -528,7 +536,7 @@
     const ics = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//SaaS Integration Hub//EN",
+      "PRODID:-//SaaS Hub//EN",
       "CALSCALE:GREGORIAN",
       "BEGIN:VEVENT",
       `UID:${uid}`,
@@ -554,59 +562,6 @@
     showToast("Calendar file downloaded");
   }
 
-  function createLinkCell(url, label) {
-    const td = document.createElement("td");
-    if (url) {
-      const a = document.createElement("a");
-      a.href = url;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      a.className = "resource-link";
-      a.textContent = label;
-      td.appendChild(a);
-    } else {
-      td.textContent = "—";
-    }
-    return td;
-  }
-
-  function renderStatusBadge(status) {
-    const span = document.createElement("span");
-    if (status === "success") {
-      span.className = "badge badge-success";
-      span.textContent = "Confirmed";
-    } else if (status === "conflict") {
-      span.className = "badge badge-warning";
-      span.textContent = "Slot Unavailable";
-    } else if (status === "pending") {
-      span.className = "badge badge-warning";
-      span.textContent = "Pending";
-    } else {
-      span.className = "badge badge-error";
-      span.textContent = "Failed";
-    }
-    return span;
-  }
-
-  function formatDetails(log) {
-    if (log.status === "success") {
-      return "Calendar invite & Drive summary sent";
-    }
-    if (log.status === "conflict") {
-      return log.details || "This time slot is already booked.";
-    }
-    return log.details || "Unable to complete booking";
-  }
-
-  function updateKpis(logs) {
-    const total = logs.length;
-    const confirmed = logs.filter((l) => l.status === "success").length;
-    const conflicts = logs.filter((l) => l.status === "conflict").length;
-    if (kpiTotal) kpiTotal.textContent = String(total);
-    if (kpiConfirmed) kpiConfirmed.textContent = String(confirmed);
-    if (kpiConflicts) kpiConflicts.textContent = String(conflicts);
-  }
-
   function makeSvgIcon(pathMarkup) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("width", "14");
@@ -614,7 +569,7 @@
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("fill", "none");
     svg.setAttribute("stroke", "currentColor");
-    svg.setAttribute("stroke-width", "1.75");
+    svg.setAttribute("stroke-width", "1.5");
     svg.setAttribute("stroke-linecap", "round");
     svg.setAttribute("stroke-linejoin", "round");
     svg.setAttribute("aria-hidden", "true");
@@ -622,12 +577,48 @@
     return svg;
   }
 
+  function renderStatusPill(status) {
+    const pill = document.createElement("span");
+    const dot = document.createElement("span");
+    dot.className = "dot";
+
+    const label = document.createElement("span");
+    if (status === "success") {
+      pill.className = "status-pill status-pill-confirmed";
+      dot.classList.add("dot-online");
+      label.textContent = "Confirmed";
+    } else if (status === "conflict") {
+      pill.className = "status-pill status-pill-conflict";
+      dot.classList.add("dot-pending");
+      label.textContent = "Unavailable";
+    } else {
+      pill.className = "status-pill status-pill-error";
+      dot.classList.add("dot-offline");
+      label.textContent = status === "pending" ? "Pending" : "Failed";
+    }
+
+    pill.appendChild(dot);
+    pill.appendChild(label);
+    return pill;
+  }
+
+  function updateSummaryStrip(logs) {
+    const total = logs.length;
+    const confirmed = logs.filter((l) => l.status === "success").length;
+    const conflicts = logs.filter((l) => l.status === "conflict").length;
+    if (kpiTotal) kpiTotal.textContent = String(total);
+    if (kpiConfirmed) kpiConfirmed.textContent = String(confirmed);
+    if (kpiConflicts) kpiConflicts.textContent = String(conflicts);
+    if (navBookingsCount) navBookingsCount.textContent = String(total);
+  }
+
   function rescheduleBooking(log) {
     if (log.name) reqName.value = log.name;
     if (log.email) reqEmail.value = log.email;
     if (log.eventTitle) reqTitle.value = log.eventTitle;
     if (log.description) reqNotes.value = log.description;
-    bookingCard.scrollIntoView({ behavior: "smooth", block: "start" });
+    switchView("schedule");
+    window.scrollTo({ top: 0, behavior: "smooth" });
     reqTitle.focus();
     showToast("Form pre-filled for rescheduling");
   }
@@ -648,11 +639,11 @@
       const tr = document.createElement("tr");
       tr.className = "empty-row";
       const td = document.createElement("td");
-      td.colSpan = 8;
+      td.colSpan = 5;
       td.textContent =
         userScopedLogs.length === 0
-          ? "No bookings scheduled for your account yet. Use the form above to book your first meeting."
-          : "No bookings match the current search or filter.";
+          ? "No bookings yet. Schedule your first meeting from the Schedule tab."
+          : "No bookings match the current filter.";
       tr.appendChild(td);
       logsTbody.appendChild(tr);
       return;
@@ -661,9 +652,9 @@
     for (const log of currentFilteredLogs) {
       const tr = document.createElement("tr");
 
-      const tsTd = document.createElement("td");
-      tsTd.textContent = log.createdAt ? new Date(log.createdAt).toLocaleString() : "—";
-      tr.appendChild(tsTd);
+      const dtTd = document.createElement("td");
+      dtTd.textContent = log.createdAt ? new Date(log.createdAt).toLocaleString() : "—";
+      tr.appendChild(dtTd);
 
       const titleTd = document.createElement("td");
       titleTd.textContent = log.eventTitle || "—";
@@ -674,51 +665,59 @@
       tr.appendChild(emailTd);
 
       const statusTd = document.createElement("td");
-      statusTd.appendChild(renderStatusBadge(log.status));
+      statusTd.appendChild(renderStatusPill(log.status));
       tr.appendChild(statusTd);
-
-      tr.appendChild(createLinkCell(log.calendarLink, "View Event"));
-      tr.appendChild(createLinkCell(log.fileLink, "View Summary"));
-
-      const detailTd = document.createElement("td");
-      detailTd.textContent = formatDetails(log);
-      tr.appendChild(detailTd);
 
       const actionsTd = document.createElement("td");
       const wrap = document.createElement("div");
       wrap.className = "row-actions";
 
+      if (log.calendarLink) {
+        const calA = document.createElement("a");
+        calA.href = log.calendarLink;
+        calA.target = "_blank";
+        calA.rel = "noopener noreferrer";
+        calA.className = "icon-action";
+        calA.title = "Open in Calendar";
+        calA.setAttribute("aria-label", "Open in Calendar");
+        calA.appendChild(
+          makeSvgIcon('<rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M16 2v4"></path><path d="M8 2v4"></path><path d="M3 10h18"></path>')
+        );
+        wrap.appendChild(calA);
+      }
+
+      if (log.fileLink) {
+        const docA = document.createElement("a");
+        docA.href = log.fileLink;
+        docA.target = "_blank";
+        docA.rel = "noopener noreferrer";
+        docA.className = "icon-action";
+        docA.title = "View Summary Doc";
+        docA.setAttribute("aria-label", "View Summary Doc");
+        docA.appendChild(
+          makeSvgIcon('<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path><polyline points="14 2 14 8 20 8"></polyline>')
+        );
+        wrap.appendChild(docA);
+      }
+
       if (log.status === "success") {
         const icsBtn = document.createElement("button");
         icsBtn.type = "button";
-        icsBtn.className = "icon-btn";
-        icsBtn.title = "Download .ics calendar file";
-        icsBtn.setAttribute("aria-label", "Download .ics calendar file");
+        icsBtn.className = "icon-action";
+        icsBtn.title = "Download .ics";
+        icsBtn.setAttribute("aria-label", "Download .ics");
         icsBtn.appendChild(
           makeSvgIcon('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line>')
         );
         icsBtn.addEventListener("click", () => downloadIcs(log));
         wrap.appendChild(icsBtn);
-
-        if (log.fileLink) {
-          const copyBtn = document.createElement("button");
-          copyBtn.type = "button";
-          copyBtn.className = "icon-btn";
-          copyBtn.title = "Copy Drive summary link";
-          copyBtn.setAttribute("aria-label", "Copy Drive summary link");
-          copyBtn.appendChild(
-            makeSvgIcon('<rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>')
-          );
-          copyBtn.addEventListener("click", () => copyText(log.fileLink, "Copied"));
-          wrap.appendChild(copyBtn);
-        }
       }
 
       const reschedBtn = document.createElement("button");
       reschedBtn.type = "button";
-      reschedBtn.className = "icon-btn";
-      reschedBtn.title = "Reschedule meeting";
-      reschedBtn.setAttribute("aria-label", "Reschedule meeting");
+      reschedBtn.className = "icon-action";
+      reschedBtn.title = "Reschedule";
+      reschedBtn.setAttribute("aria-label", "Reschedule");
       reschedBtn.appendChild(
         makeSvgIcon('<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path>')
       );
@@ -727,7 +726,6 @@
 
       actionsTd.appendChild(wrap);
       tr.appendChild(actionsTd);
-
       logsTbody.appendChild(tr);
     }
   }
@@ -737,25 +735,16 @@
       showToast("No bookings to export");
       return;
     }
-    const headers = [
-      "Date & Time",
-      "Meeting Title",
-      "Attendee",
-      "Status",
-      "Calendar Link",
-      "Summary Doc Link",
-      "Details",
-    ];
+    const headers = ["Date", "Meeting", "Attendee", "Status", "Calendar Link", "Summary Doc Link"];
     const escapeCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const rows = currentFilteredLogs.map((log) =>
       [
         log.createdAt ? new Date(log.createdAt).toISOString() : "",
         log.eventTitle || "",
         log.email || "",
-        log.status === "success" ? "Confirmed" : log.status === "conflict" ? "Slot Unavailable" : "Failed",
+        log.status === "success" ? "Confirmed" : log.status === "conflict" ? "Unavailable" : "Failed",
         log.calendarLink || "",
         log.fileLink || "",
-        formatDetails(log),
       ]
         .map(escapeCell)
         .join(",")
@@ -790,7 +779,7 @@
         userScopedLogs = userEmail
           ? allServerLogs.filter((item) => String(item.email || "").trim().toLowerCase() === userEmail)
           : allServerLogs;
-        updateKpis(userScopedLogs);
+        updateSummaryStrip(userScopedLogs);
         renderFilteredLogs();
       }
     } catch (err) {
@@ -799,7 +788,7 @@
         const tr = document.createElement("tr");
         tr.className = "empty-row";
         const td = document.createElement("td");
-        td.colSpan = 8;
+        td.colSpan = 5;
         td.textContent = `Unable to load bookings: ${err.message}`;
         tr.appendChild(td);
         logsTbody.appendChild(tr);
@@ -810,19 +799,14 @@
   }
 
   function enterGuestMode() {
+    const formattedName = formatHandleName(guestHandle);
     authView.classList.add("hidden");
-    portalView.classList.remove("hidden");
-    portalView.classList.add("guest-mode");
-
-    guestHero.classList.remove("hidden");
-    guestHeroTitle.textContent = `Book a meeting with ${formatHandleName(guestHandle)}`;
-
-    telemetryStrip.classList.add("hidden");
-    bookingsSection.classList.add("hidden");
-    shareLinkBtn.classList.add("hidden");
-    userPill.classList.add("hidden");
-    logoutBtn.classList.add("hidden");
-    guestSigninBtn.classList.remove("hidden");
+    portalShell.classList.remove("hidden");
+    portalShell.classList.add("guest-mode");
+    guestTopbar.classList.remove("hidden");
+    guestTopbarLabel.textContent = `Book with ${formattedName}`;
+    scheduleHeading.textContent = `Book a meeting with ${formattedName}`;
+    switchView("schedule");
 
     renderCalendar();
     renderTimeSlots();
@@ -836,50 +820,49 @@
       return;
     }
 
-    portalView.classList.remove("guest-mode");
-    guestHero.classList.add("hidden");
-    telemetryStrip.classList.remove("hidden");
-    bookingsSection.classList.remove("hidden");
-    shareLinkBtn.classList.remove("hidden");
-    userPill.classList.remove("hidden");
-    logoutBtn.classList.remove("hidden");
-    guestSigninBtn.classList.add("hidden");
+    portalShell.classList.remove("guest-mode");
+    guestTopbar.classList.add("hidden");
+    scheduleHeading.textContent = "Schedule";
 
     if (user) {
       authView.classList.add("hidden");
-      portalView.classList.remove("hidden");
+      portalShell.classList.remove("hidden");
       userDisplayEmail.textContent = user.email;
       const cleanName = deriveDisplayName(user);
       if (!reqName.value && cleanName) reqName.value = cleanName;
       if (!reqEmail.value && user.email) reqEmail.value = user.email;
+      switchView("schedule");
       renderCalendar();
       renderTimeSlots();
       checkBackendHealth();
       loadServerLogs();
     } else {
-      portalView.classList.add("hidden");
+      portalShell.classList.add("hidden");
       authView.classList.remove("hidden");
     }
   }
 
   function showFormFeedback(message, variant) {
     formFeedback.textContent = message;
-    formFeedback.className = `alert alert-${variant}`;
+    formFeedback.className = `inline-alert alert-${variant}`;
     formFeedback.classList.remove("hidden");
   }
 
   // Event Listeners
-  if (themeToggleBtn) themeToggleBtn.addEventListener("click", toggleTheme);
-  if (authThemeToggleBtn) authThemeToggleBtn.addEventListener("click", toggleTheme);
+  [themeToggleBtn, authThemeToggleBtn, guestThemeToggleBtn].forEach((btn) => {
+    if (btn) btn.addEventListener("click", toggleTheme);
+  });
 
-  if (shareLinkBtn) {
-    shareLinkBtn.addEventListener("click", () => {
+  if (navSchedule) navSchedule.addEventListener("click", () => switchView("schedule"));
+  if (navBookings) navBookings.addEventListener("click", () => switchView("bookings"));
+
+  if (navPublicLink) {
+    navPublicLink.addEventListener("click", () => {
       const emailPrefix = (activeUser?.email || "team").split("@")[0].toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
       const baseOrigin = window.location.origin.startsWith("http")
         ? window.location.origin
         : "https://saas-hub-cloud.vercel.app";
-      const shareUrl = `${baseOrigin}/?book=${encodeURIComponent(emailPrefix)}`;
-      copyText(shareUrl, "Link copied");
+      copyText(`${baseOrigin}/?book=${encodeURIComponent(emailPrefix)}`, "Booking link copied");
     });
   }
 
@@ -889,10 +872,25 @@
     });
   }
 
+  if (healthStatusBtn) healthStatusBtn.addEventListener("click", checkBackendHealth);
+  if (refreshLogsBtn) refreshLogsBtn.addEventListener("click", loadServerLogs);
+  if (exportCsvBtn) exportCsvBtn.addEventListener("click", exportFilteredCsv);
+  if (confirmCloseBtn) confirmCloseBtn.addEventListener("click", () => confirmationCard.classList.add("hidden"));
+
+  if (confirmIcsBtn) {
+    confirmIcsBtn.addEventListener("click", () => {
+      if (latestBooking) downloadIcs(latestBooking);
+    });
+  }
+
+  if (confirmCopyDocBtn) {
+    confirmCopyDocBtn.addEventListener("click", () => {
+      copyText(confirmDriveLink.href, "Doc link copied");
+    });
+  }
+
   tabLogin.addEventListener("click", () => setAuthMode("login"));
   tabRegister.addEventListener("click", () => setAuthMode("register"));
-  refreshHealthBtn.addEventListener("click", checkBackendHealth);
-  refreshLogsBtn.addEventListener("click", loadServerLogs);
 
   calPrevBtn.addEventListener("click", () => {
     viewMonth -= 1;
@@ -912,9 +910,9 @@
     renderCalendar();
   });
 
-  presetCards.forEach((card) => {
-    card.addEventListener("click", () => {
-      selectPreset(card.dataset.preset, false);
+  presetBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectPreset(btn.dataset.preset, false);
     });
   });
 
@@ -925,29 +923,13 @@
     });
   }
 
-  filterPills.forEach((pill) => {
-    pill.addEventListener("click", () => {
-      statusFilter = pill.dataset.statusFilter || "all";
-      filterPills.forEach((p) => p.classList.toggle("active", p === pill));
+  statusFilterBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      statusFilter = btn.dataset.statusFilter || "all";
+      statusFilterBtns.forEach((b) => b.classList.toggle("active", b === btn));
       renderFilteredLogs();
     });
   });
-
-  if (exportCsvBtn) {
-    exportCsvBtn.addEventListener("click", exportFilteredCsv);
-  }
-
-  if (resultIcsBtn) {
-    resultIcsBtn.addEventListener("click", () => {
-      if (latestBooking) downloadIcs(latestBooking);
-    });
-  }
-
-  if (resultCopyDriveBtn) {
-    resultCopyDriveBtn.addEventListener("click", () => {
-      copyText(resultDriveLink.href, "Copied");
-    });
-  }
 
   authForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -958,7 +940,7 @@
     const password = authPasswordInput.value;
 
     if (!email.trim() || password.length < 6 || (authMode === "register" && !name.trim())) {
-      authError.textContent = "Please complete all required fields (password must be at least 6 characters).";
+      authError.textContent = "Complete all required fields (minimum 6-character password).";
       authError.classList.remove("hidden");
       return;
     }
@@ -998,7 +980,7 @@
     formFeedback.classList.add("hidden");
 
     if (!reqName.value.trim() || !reqEmail.value.trim() || !reqTitle.value.trim()) {
-      showFormFeedback("Please fill out Full Name, Email, and Meeting Title.", "error");
+      showFormFeedback("Enter meeting title, attendee name, and email.", "danger");
       return;
     }
 
@@ -1011,8 +993,7 @@
       0,
       0
     );
-    const durationMinutes = Number(reqDuration.value || 60);
-    const endDate = new Date(startDate.getTime() + durationMinutes * 60 * 1000);
+    const endDate = new Date(startDate.getTime() + selectedDuration * 60 * 1000);
 
     const payload = {
       name: reqName.value.trim(),
@@ -1051,7 +1032,7 @@
       }
 
       if (!response.ok) {
-        throw new Error(data.message || `Backend returned HTTP ${response.status}`);
+        throw new Error(data.message || `Request failed (${response.status})`);
       }
 
       latestBooking = {
@@ -1059,39 +1040,35 @@
         eventTitle: payload.eventTitle,
         startTime: payload.startTime,
         endTime: payload.endTime,
-        durationMinutes,
+        durationMinutes: selectedDuration,
         description: payload.description,
         calendarLink: data.calendarLink || "",
         fileLink: data.fileLink || "",
       };
 
-      resultsEmpty.classList.add("hidden");
-      resultsContent.classList.remove("hidden");
-      resultExecutionId.textContent = latestBooking.id;
-      resultCalendarLink.href = latestBooking.calendarLink || "#";
-      resultDriveLink.href = latestBooking.fileLink || "#";
-      resultGmailStatus.textContent = `Dispatched to ${payload.email}`;
+      confirmTitle.textContent = payload.eventTitle;
+      confirmId.textContent = latestBooking.id;
+      confirmMeta.textContent = `${startDate.toLocaleDateString()} · ${formatSlotHour(selectedHour)} · ${selectedDuration}m · ${payload.email}`;
+      confirmCalendarLink.href = latestBooking.calendarLink || "#";
+      confirmDriveLink.href = latestBooking.fileLink || "#";
+      confirmationCard.classList.remove("hidden");
 
-      showFormFeedback(
-        "Meeting confirmed! Calendar invite, Drive summary, and Gmail confirmation sent.",
-        "success"
-      );
+      showFormFeedback("Meeting scheduled and confirmation dispatched.", "success");
       loadServerLogs();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to reach scheduling service.";
-      showFormFeedback(`Request failed: ${msg}`, "error");
+      showFormFeedback(msg, "danger");
       loadServerLogs();
     } finally {
       isSubmitting = false;
       submitRequestBtn.disabled = false;
-      submitRequestBtn.innerHTML =
-        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"></rect><line x1="16" x2="16" y1="2" y2="6"></line><line x1="8" x2="8" y1="2" y2="6"></line><line x1="3" x2="21" y1="10" y2="10"></line><path d="m9 16 2 2 4-4"></path></svg><span>Schedule Meeting</span>';
+      submitRequestBtn.textContent = "Schedule meeting";
     }
   });
 
   // Init
   initTheme();
-  if (timezoneText) timezoneText.textContent = formatTimezone();
+  if (timezoneText) timezoneText.textContent = detectTimezone();
   selectPreset("strategy-session", false);
   setAuthMode("login");
   authService.init().then((user) => renderSession(user));

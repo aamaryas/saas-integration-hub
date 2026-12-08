@@ -3,554 +3,364 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SaaS Integration Hub — Enterprise Workflow &amp; Scheduling Cloud</title>
+  <title>SaaS Hub — Scheduling &amp; Workflow</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <div class="app-shell">
-    <!-- Authentication View -->
-    <main id="auth-view" class="auth-container" aria-label="Authentication">
-      <div class="auth-utility-bar">
-        <button
-          id="auth-theme-toggle-btn"
-          class="btn btn-icon-pill"
-          type="button"
-          aria-label="Toggle color theme"
-          title="Toggle Dark / Light mode"
-        >
-          <svg class="icon-sun hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <!-- Minimal Sign-In Screen -->
+  <main id="auth-view" class="auth-view" aria-label="Sign in">
+    <button
+      id="auth-theme-toggle-btn"
+      class="icon-action auth-theme-btn"
+      type="button"
+      aria-label="Toggle color theme"
+      title="Toggle theme"
+    >
+      <svg class="icon-sun hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2v2"></path><path d="M12 20v2"></path>
+        <path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path>
+        <path d="M2 12h2"></path><path d="M20 12h2"></path>
+        <path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
+      </svg>
+      <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+      </svg>
+    </button>
+
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="18" height="18" x="3" y="3" rx="3"></rect>
+            <path d="M8 12h8"></path>
+            <path d="M12 8v8"></path>
+          </svg>
+        </span>
+        <span class="brand-name">SaaS Hub</span>
+      </div>
+
+      <h1 class="auth-heading">Sign in to your workspace</h1>
+
+      <div class="segmented auth-tabs" role="tablist" aria-label="Authentication mode">
+        <button id="tab-login" class="segmented-btn active" type="button" role="tab" aria-selected="true">
+          Sign in
+        </button>
+        <button id="tab-register" class="segmented-btn" type="button" role="tab" aria-selected="false">
+          Register
+        </button>
+      </div>
+
+      <form id="auth-form" class="form-stack" novalidate>
+        <div id="auth-name-group" class="field hidden">
+          <label for="auth-name">Full name</label>
+          <input id="auth-name" name="name" type="text" autocomplete="name" placeholder="Jordan Taylor" />
+        </div>
+
+        <div class="field">
+          <label for="auth-email">Work email</label>
+          <input id="auth-email" name="email" type="email" autocomplete="email" placeholder="you@company.com" required />
+        </div>
+
+        <div class="field">
+          <label for="auth-password">Password</label>
+          <input
+            id="auth-password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Minimum 6 characters"
+            minlength="6"
+            required
+          />
+        </div>
+
+        <div id="auth-error" class="inline-alert alert-danger hidden" role="alert"></div>
+
+        <button id="auth-submit-btn" class="btn btn-primary btn-full" type="submit">
+          Continue
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <!-- SaaS App Shell (Authenticated & Guest Modes) -->
+  <div id="app-shell-portal" class="app-shell-portal hidden">
+    <!-- Left Sidebar (Hidden in Guest Mode) -->
+    <aside id="sidebar" class="sidebar" aria-label="Workspace navigation">
+      <div class="sidebar-top">
+        <div class="sidebar-brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="18" height="18" x="3" y="3" rx="3"></rect>
+              <path d="M8 12h8"></path>
+              <path d="M12 8v8"></path>
+            </svg>
+          </span>
+          <span class="brand-name">SaaS Hub</span>
+        </div>
+
+        <nav class="sidebar-nav">
+          <button id="nav-schedule" class="nav-item active" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="18" height="18" x="3" y="4" rx="2"></rect>
+              <path d="M16 2v4"></path><path d="M8 2v4"></path><path d="M3 10h18"></path>
+            </svg>
+            <span>Schedule</span>
+          </button>
+
+          <button id="nav-bookings" class="nav-item" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 6h13"></path><path d="M8 12h13"></path><path d="M8 18h13"></path>
+              <path d="M3 6h.01"></path><path d="M3 12h.01"></path><path d="M3 18h.01"></path>
+            </svg>
+            <span>Bookings</span>
+            <span id="nav-bookings-count" class="nav-count mono">0</span>
+          </button>
+
+          <button id="nav-public-link" class="nav-item" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+            </svg>
+            <span>Public Link</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <button id="health-status-btn" class="status-row" type="button" title="Refresh status">
+          <span class="status-left">
+            <span id="health-dot" class="dot dot-pending" aria-hidden="true"></span>
+            <span id="health-status-text">Checking</span>
+          </span>
+          <span id="health-latency" class="latency-mono mono hidden"></span>
+        </button>
+
+        <button id="theme-toggle-btn" class="sidebar-action" type="button" aria-label="Toggle color theme">
+          <svg class="icon-sun hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4"></circle>
             <path d="M12 2v2"></path><path d="M12 20v2"></path>
             <path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path>
             <path d="M2 12h2"></path><path d="M20 12h2"></path>
             <path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
           </svg>
-          <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
           </svg>
+          <span id="theme-label">Dark mode</span>
         </button>
+
+        <div class="user-row">
+          <span id="user-display-email" class="user-email"></span>
+          <button id="logout-btn" class="icon-action" type="button" aria-label="Sign out" title="Sign out">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" x2="9" y1="12" y2="12"></line>
+            </svg>
+          </button>
+        </div>
       </div>
+    </aside>
 
-      <div class="auth-card">
-        <div class="brand-header">
-          <div class="brand-badge" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <rect width="18" height="18" x="3" y="4" rx="2" ry="2"></rect>
-              <line x1="16" x2="16" y1="2" y2="6"></line>
-              <line x1="8" x2="8" y1="2" y2="6"></line>
-              <line x1="3" x2="21" y1="10" y2="10"></line>
-              <path d="m9 16 2 2 4-4"></path>
+    <!-- Main Workspace -->
+    <div class="workspace-wrap">
+      <!-- Guest Topbar (Visible only in ?book=<handle> mode) -->
+      <header id="guest-topbar" class="guest-topbar hidden">
+        <div class="guest-brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="18" height="18" x="3" y="3" rx="3"></rect>
+              <path d="M8 12h8"></path>
+              <path d="M12 8v8"></path>
             </svg>
-          </div>
-          <div>
-            <h1>SaaS Integration Hub</h1>
-            <p class="subtitle">Enterprise Workflow &amp; Scheduling Cloud</p>
-          </div>
+          </span>
+          <span class="brand-name">SaaS Hub</span>
+          <span class="divider-dot" aria-hidden="true">/</span>
+          <span id="guest-topbar-label" class="guest-label">Public Booking</span>
         </div>
 
-        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
-          <button
-            id="tab-login"
-            class="tab-btn active"
-            type="button"
-            role="tab"
-            aria-selected="true"
-            aria-controls="auth-form"
-          >
-            Sign In
-          </button>
-          <button
-            id="tab-register"
-            class="tab-btn"
-            type="button"
-            role="tab"
-            aria-selected="false"
-            aria-controls="auth-form"
-          >
-            Register
-          </button>
-        </div>
-
-        <form id="auth-form" class="form-stack" novalidate>
-          <div id="auth-name-group" class="field hidden">
-            <label for="auth-name">Full Name</label>
-            <input
-              id="auth-name"
-              name="name"
-              type="text"
-              autocomplete="name"
-              placeholder="Jordan Taylor"
-            />
-          </div>
-
-          <div class="field">
-            <label for="auth-email">Work Email</label>
-            <input
-              id="auth-email"
-              name="email"
-              type="email"
-              autocomplete="email"
-              placeholder="you@example.com"
-              required
-            />
-          </div>
-
-          <div class="field">
-            <label for="auth-password">Password</label>
-            <input
-              id="auth-password"
-              name="password"
-              type="password"
-              autocomplete="current-password"
-              placeholder="Minimum 6 characters"
-              minlength="6"
-              required
-            />
-          </div>
-
-          <div id="auth-error" class="alert alert-error hidden" role="alert"></div>
-
-          <button id="auth-submit-btn" class="btn btn-primary btn-full" type="submit">
-            Sign In
-          </button>
-        </form>
-
-        <p class="auth-hint" id="auth-mode-hint">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-          </svg>
-          <span>Protected by Encrypted Session &amp; Cloud IAM</span>
-        </p>
-      </div>
-    </main>
-
-    <!-- Main Portal View (Authenticated or Guest Mode) -->
-    <div id="portal-view" class="portal-container hidden">
-      <header class="topbar">
-        <div class="topbar-left">
-          <div class="brand-badge small" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <rect width="18" height="18" x="3" y="4" rx="2" ry="2"></rect>
-              <line x1="16" x2="16" y1="2" y2="6"></line>
-              <line x1="8" x2="8" y1="2" y2="6"></line>
-              <line x1="3" x2="21" y1="10" y2="10"></line>
-            </svg>
-          </div>
-          <div>
-            <h1 class="topbar-title">SaaS Integration Hub</h1>
-            <p class="topbar-subtitle">Enterprise Workflow &amp; Scheduling Cloud</p>
-          </div>
-        </div>
-
-        <div class="topbar-right">
-          <button
-            id="share-link-btn"
-            class="btn btn-secondary btn-header"
-            type="button"
-            title="Copy public booking link"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
-              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
-            </svg>
-            <span>Share Booking Link</span>
-          </button>
-
-          <button
-            id="theme-toggle-btn"
-            class="btn btn-icon-pill"
-            type="button"
-            aria-label="Toggle color theme"
-            title="Toggle Dark / Light mode"
-          >
-            <svg class="icon-sun hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <div class="guest-actions">
+          <button id="guest-theme-toggle-btn" class="icon-action" type="button" aria-label="Toggle color theme" title="Toggle theme">
+            <svg class="icon-sun hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="4"></circle>
               <path d="M12 2v2"></path><path d="M12 20v2"></path>
               <path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path>
               <path d="M2 12h2"></path><path d="M20 12h2"></path>
               <path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
             </svg>
-            <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
             </svg>
           </button>
-
-          <div id="user-pill" class="user-pill">
-            <span class="status-dot" aria-hidden="true"></span>
-            <span id="user-display-email"></span>
-          </div>
-
-          <button id="logout-btn" class="btn btn-ghost btn-header" type="button">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-              <polyline points="16 17 21 12 16 7"></polyline>
-              <line x1="21" x2="9" y1="12" y2="12"></line>
-            </svg>
-            <span>Sign Out</span>
-          </button>
-
-          <button id="guest-signin-btn" class="btn btn-secondary btn-header hidden" type="button">
-            <span>Host Sign In</span>
-          </button>
+          <button id="guest-signin-btn" class="btn btn-secondary btn-sm" type="button">Sign in</button>
         </div>
       </header>
 
-      <!-- Guest Hero Banner (Only in ?book=handle mode) -->
-      <section id="guest-hero" class="guest-hero hidden" aria-label="Guest Booking Header">
-        <div class="guest-avatar" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
-            <circle cx="12" cy="7" r="4"></circle>
-          </svg>
-        </div>
-        <div>
-          <h2 id="guest-hero-title" class="guest-hero-title">Book a meeting</h2>
-          <p class="guest-hero-subtitle">Choose a meeting type, pick an available slot, and receive instant Calendar &amp; Drive confirmation.</p>
-        </div>
-      </section>
-
-      <!-- Live Service Status Strip -->
-      <section id="telemetry-strip" class="telemetry-strip" aria-label="Service Status">
-        <div class="telemetry-left">
-          <span id="health-dot" class="status-dot pending" aria-hidden="true"></span>
-          <span id="health-status-text" class="health-label">Checking service status...</span>
-          <span id="health-latency" class="latency-pill hidden"></span>
-          <button id="refresh-health-btn" class="btn btn-mini" type="button" title="Refresh service status">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path>
-              <path d="M21 3v5h-5"></path>
-              <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path>
-              <path d="M8 16H3v5"></path>
-            </svg>
-            <span>Refresh</span>
-          </button>
-        </div>
-        <div class="stack-badges" aria-label="Connected Services">
-          <span class="stack-pill">Google Calendar</span>
-          <span class="stack-pill">Google Drive</span>
-          <span class="stack-pill">Gmail Sync</span>
-          <span class="stack-pill">Conflict Guard</span>
-        </div>
-      </section>
-
-      <main class="portal-grid">
-        <!-- Booking Form Card -->
-        <section id="booking-card" class="card" aria-labelledby="form-heading">
-          <div class="card-header">
-            <div>
-              <h2 id="form-heading">Book &amp; Sync Meeting</h2>
-              <p class="card-desc">Select a meeting preset, pick a time slot, and sync Calendar, Drive &amp; Gmail automatically.</p>
-            </div>
+      <main class="workspace">
+        <!-- View 1: Schedule (Cal.com-style Unified 3-Pane Workspace) -->
+        <section id="view-schedule" aria-labelledby="schedule-heading">
+          <div class="view-header">
+            <h1 id="schedule-heading">Schedule</h1>
           </div>
 
-          <!-- Meeting Type Presets -->
-          <div class="presets-section">
-            <span class="section-eyebrow">Meeting Type</span>
-            <div id="preset-cards" class="preset-grid" role="group" aria-label="Meeting Type Presets">
-              <button type="button" class="preset-card" data-preset="quick-sync">
-                <div class="preset-top">
-                  <span class="preset-icon" aria-hidden="true">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                    </svg>
-                  </span>
-                  <span class="preset-duration">15 min</span>
-                </div>
-                <strong class="preset-title">Quick Sync</strong>
-                <span class="preset-desc">Brief alignment check-in</span>
-              </button>
-
-              <button type="button" class="preset-card" data-preset="product-demo">
-                <div class="preset-top">
-                  <span class="preset-icon" aria-hidden="true">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                      <rect width="20" height="14" x="2" y="3" rx="2"></rect>
-                      <line x1="8" x2="16" y1="21" y2="21"></line>
-                      <line x1="12" x2="12" y1="17" y2="21"></line>
-                    </svg>
-                  </span>
-                  <span class="preset-duration">30 min</span>
-                </div>
-                <strong class="preset-title">Product Demo</strong>
-                <span class="preset-desc">Live walkthrough &amp; Q&amp;A</span>
-              </button>
-
-              <button type="button" class="preset-card active" data-preset="strategy-session">
-                <div class="preset-top">
-                  <span class="preset-icon" aria-hidden="true">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                      <circle cx="12" cy="12" r="10"></circle>
-                      <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
-                    </svg>
-                  </span>
-                  <span class="preset-duration">60 min</span>
-                </div>
-                <strong class="preset-title">Strategy Session</strong>
-                <span class="preset-desc">Deep dive &amp; roadmap</span>
-              </button>
+          <!-- Inline Confirmation Card (Shown after successful booking) -->
+          <div id="confirmation-card" class="confirmation-card hidden" role="status" aria-live="polite">
+            <div class="confirm-main">
+              <div class="confirm-title-row">
+                <span class="dot dot-online" aria-hidden="true"></span>
+                <strong id="confirm-title">Meeting confirmed</strong>
+                <code id="confirm-id" class="confirm-id mono"></code>
+              </div>
+              <p id="confirm-meta" class="confirm-meta mono"></p>
             </div>
-          </div>
-
-          <form id="hub-request-form" class="form-stack" novalidate>
-            <!-- Interactive Mini-Calendar & Time-Slot Picker -->
-            <div class="scheduler-section">
-              <div class="scheduler-header">
-                <span class="section-eyebrow">Date &amp; Time</span>
-                <div id="timezone-badge" class="timezone-badge" title="Detected local timezone">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <line x1="2" x2="22" y1="12" y2="12"></line>
-                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
-                  </svg>
-                  <span id="timezone-text">UTC</span>
-                </div>
-              </div>
-
-              <div class="scheduler-grid">
-                <div class="mini-calendar" aria-label="Select Date">
-                  <div class="cal-nav">
-                    <button id="cal-prev-btn" class="cal-nav-btn" type="button" aria-label="Previous month">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="m15 18-6-6 6-6"></path>
-                      </svg>
-                    </button>
-                    <strong id="cal-month-label" class="cal-month-label">December 2026</strong>
-                    <button id="cal-next-btn" class="cal-nav-btn" type="button" aria-label="Next month">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="m9 18 6-6-6-6"></path>
-                      </svg>
-                    </button>
-                  </div>
-
-                  <div class="cal-weekdays" aria-hidden="true">
-                    <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
-                  </div>
-                  <div id="cal-days" class="cal-days" role="grid"></div>
-                </div>
-
-                <div class="time-slots-panel" aria-label="Select Time Slot">
-                  <div class="slots-panel-header">
-                    <strong id="selected-date-label">Tomorrow</strong>
-                    <span class="slots-hint">1-hour slots</span>
-                  </div>
-                  <div id="time-slots-grid" class="time-slots-grid" role="radiogroup" aria-label="Available Time Slots"></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="form-row">
-              <div class="field">
-                <label for="req-name">Full Name</label>
-                <input id="req-name" name="name" type="text" placeholder="Jordan Taylor" required />
-              </div>
-              <div class="field">
-                <label for="req-email">Email</label>
-                <input id="req-email" name="email" type="email" placeholder="you@example.com" required />
-              </div>
-            </div>
-
-            <div class="form-row form-row-title">
-              <div class="field">
-                <label for="req-title">Meeting Title</label>
-                <input id="req-title" name="eventTitle" type="text" placeholder="Quarterly Architecture Sync" required />
-              </div>
-              <div class="field">
-                <label for="req-duration">Duration</label>
-                <select id="req-duration" name="durationMinutes">
-                  <option value="15">15 minutes</option>
-                  <option value="30">30 minutes</option>
-                  <option value="60" selected>60 minutes</option>
-                  <option value="90">90 minutes</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="req-notes">Agenda &amp; Notes</label>
-              <textarea
-                id="req-notes"
-                name="description"
-                rows="3"
-                placeholder="Agenda items, participants, or integration notes..."
-              ></textarea>
-            </div>
-
-            <div id="form-feedback" class="alert hidden" role="status" aria-live="polite"></div>
-
-            <div class="form-actions">
-              <button id="submit-request-btn" class="btn btn-primary" type="submit">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect width="18" height="18" x="3" y="4" rx="2" ry="2"></rect>
-                  <line x1="16" x2="16" y1="2" y2="6"></line>
-                  <line x1="8" x2="8" y1="2" y2="6"></line>
-                  <line x1="3" x2="21" y1="10" y2="10"></line>
-                  <path d="m9 16 2 2 4-4"></path>
+            <div class="confirm-actions">
+              <a id="confirm-calendar-link" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener noreferrer">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                  <polyline points="15 3 21 3 21 9"></polyline>
+                  <line x1="10" x2="21" y1="14" y2="3"></line>
                 </svg>
-                <span>Schedule Meeting</span>
-              </button>
-              <button id="reset-form-btn" class="btn btn-secondary" type="button">
-                Reset
-              </button>
-            </div>
-          </form>
-        </section>
-
-        <!-- Booking Result Card -->
-        <section id="results-card" class="card" aria-labelledby="results-heading">
-          <div class="card-header">
-            <div>
-              <h2 id="results-heading">Booking Result &amp; Resources</h2>
-              <p class="card-desc">Instant confirmation links, calendar invite, and summary document.</p>
-            </div>
-          </div>
-
-          <div id="results-empty" class="empty-state">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect width="18" height="18" x="3" y="4" rx="2" ry="2"></rect>
-              <line x1="16" x2="16" y1="2" y2="6"></line>
-              <line x1="8" x2="8" y1="2" y2="6"></line>
-              <line x1="3" x2="21" y1="10" y2="10"></line>
-            </svg>
-            <p>Select a meeting type and time slot to generate your Calendar event, Drive summary, and Gmail confirmation.</p>
-          </div>
-
-          <div id="results-content" class="results-grid hidden">
-            <div class="result-meta-bar">
-              <div class="meta-item">
-                <span class="resource-label">Booking Reference</span>
-                <code id="result-execution-id" class="exec-id-code">—</code>
-              </div>
-              <span class="persistence-badge">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="20 6 9 17 4 12"></polyline>
+                <span>Open in Calendar</span>
+              </a>
+              <a id="confirm-drive-link" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener noreferrer">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
                 </svg>
-                <span>Persisted &amp; Archived</span>
-              </span>
+                <span>View Summary Doc</span>
+              </a>
+              <button id="confirm-ics-btn" class="btn btn-secondary btn-sm" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" x2="12" y1="15" y2="3"></line>
+                </svg>
+                <span>Download .ics</span>
+              </button>
+              <button id="confirm-copy-doc-btn" class="btn btn-secondary btn-sm" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="14" height="14" x="8" y="8" rx="2"></rect>
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                </svg>
+                <span>Copy Doc Link</span>
+              </button>
+              <button id="confirm-close-btn" class="icon-action" type="button" aria-label="Dismiss confirmation" title="Dismiss">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18"></path><path d="m6 6 12 12"></path>
+                </svg>
+              </button>
             </div>
+          </div>
 
-            <div class="resource-box">
-              <span class="resource-label">Google Calendar Event</span>
-              <div class="resource-actions">
-                <a
-                  id="result-calendar-link"
-                  class="btn btn-primary btn-sm"
-                  href="#"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                    <polyline points="15 3 21 3 21 9"></polyline>
-                    <line x1="10" x2="21" y1="14" y2="3"></line>
-                  </svg>
-                  <span>Open Calendar Event</span>
-                </a>
-                <button id="result-ics-btn" class="btn btn-secondary btn-sm" type="button">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="7 10 12 15 17 10"></polyline>
-                    <line x1="12" x2="12" y1="15" y2="3"></line>
-                  </svg>
-                  <span>Download .ics</span>
-                </button>
+          <!-- Unified 3-Pane Booking Shell -->
+          <div class="booking-shell">
+            <!-- Left Pane: Presets & Details -->
+            <div class="pane pane-details">
+              <div class="field-group">
+                <span class="field-label">Duration</span>
+                <div id="preset-group" class="segmented segmented-3" role="group" aria-label="Meeting presets">
+                  <button type="button" class="segmented-btn" data-preset="quick-sync">15m Quick Sync</button>
+                  <button type="button" class="segmented-btn" data-preset="product-demo">30m Product Demo</button>
+                  <button type="button" class="segmented-btn active" data-preset="strategy-session">60m Strategy</button>
+                </div>
               </div>
+
+              <form id="hub-request-form" class="form-stack" novalidate>
+                <div class="field">
+                  <label for="req-title">Meeting title</label>
+                  <input id="req-title" name="eventTitle" type="text" placeholder="Architecture & Roadmap Strategy" required />
+                </div>
+
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="req-name">Attendee name</label>
+                    <input id="req-name" name="name" type="text" placeholder="Jordan Taylor" required />
+                  </div>
+                  <div class="field">
+                    <label for="req-email">Attendee email</label>
+                    <input id="req-email" name="email" type="email" placeholder="you@company.com" required />
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="req-notes">Notes</label>
+                  <textarea id="req-notes" name="description" rows="4" placeholder="Agenda items and context..."></textarea>
+                </div>
+
+                <div id="form-feedback" class="inline-alert hidden" role="status" aria-live="polite"></div>
+
+                <div class="form-actions">
+                  <button id="submit-request-btn" class="btn btn-primary" type="submit">
+                    Schedule meeting
+                  </button>
+                  <button id="reset-form-btn" class="btn btn-secondary" type="button">
+                    Reset
+                  </button>
+                </div>
+              </form>
             </div>
 
-            <div class="resource-box">
-              <span class="resource-label">Google Drive Summary (Read-Only)</span>
-              <div class="resource-actions">
-                <a
-                  id="result-drive-link"
-                  class="btn btn-secondary btn-sm"
-                  href="#"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
-                    <polyline points="14 2 14 8 20 8"></polyline>
-                  </svg>
-                  <span>Open Summary (.md)</span>
-                </a>
-                <button id="result-copy-drive-btn" class="btn btn-secondary btn-sm" type="button">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
-                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
-                  </svg>
-                  <span>Copy Link</span>
-                </button>
+            <!-- Middle Pane: Monthly Mini-Calendar -->
+            <div class="pane pane-calendar" aria-label="Date picker">
+              <div class="cal-header">
+                <strong id="cal-month-label" class="cal-month-label">December 2026</strong>
+                <div class="cal-nav-group">
+                  <button id="cal-prev-btn" class="icon-action" type="button" aria-label="Previous month">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="m15 18-6-6 6-6"></path>
+                    </svg>
+                  </button>
+                  <button id="cal-next-btn" class="icon-action" type="button" aria-label="Next month">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="m9 18 6-6-6-6"></path>
+                    </svg>
+                  </button>
+                </div>
               </div>
+
+              <div class="cal-weekdays" aria-hidden="true">
+                <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+              </div>
+              <div id="cal-days" class="cal-days" role="grid"></div>
             </div>
 
-            <div class="resource-box">
-              <span class="resource-label">Gmail Confirmation</span>
-              <span id="result-gmail-status" class="gmail-status">Dispatched</span>
+            <!-- Right Pane: Vertical Time Slots -->
+            <div class="pane pane-slots" aria-label="Available time slots">
+              <div class="slots-header">
+                <strong id="selected-date-label" class="slots-date">Tomorrow</strong>
+                <span id="timezone-text" class="timezone-mono mono">UTC</span>
+              </div>
+              <div id="time-slots-list" class="time-slots-list" role="radiogroup" aria-label="Time slots"></div>
             </div>
           </div>
         </section>
 
-        <!-- My Scheduled Bookings Section (Hidden in Guest Mode) -->
-        <section id="bookings-section" class="card card-span-2" aria-labelledby="logs-heading">
-          <div class="card-header">
-            <div>
-              <h2 id="logs-heading">My Scheduled Bookings</h2>
-              <p class="card-desc">Your confirmed meetings, calendar invites, and summary documents.</p>
-            </div>
-            <div class="header-actions">
-              <button id="refresh-logs-btn" class="btn btn-secondary" type="button">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <!-- View 2: Bookings (Hidden in Guest Mode) -->
+        <section id="view-bookings" class="hidden" aria-labelledby="bookings-heading">
+          <div class="view-header">
+            <h1 id="bookings-heading">Bookings</h1>
+            <div class="view-header-actions">
+              <button id="refresh-logs-btn" class="btn btn-secondary btn-sm" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path>
                   <path d="M21 3v5h-5"></path>
                   <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path>
                   <path d="M8 16H3v5"></path>
                 </svg>
-                <span>Refresh Bookings</span>
+                <span>Refresh</span>
               </button>
-            </div>
-          </div>
-
-          <div class="kpi-grid" aria-label="Booking Summary">
-            <div class="kpi-card">
-              <span class="kpi-label">Total Bookings</span>
-              <strong id="kpi-total" class="kpi-value">0</strong>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-label">Confirmed Meetings</span>
-              <strong id="kpi-confirmed" class="kpi-value kpi-success">0</strong>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-label">Conflicts Prevented</span>
-              <strong id="kpi-conflicts" class="kpi-value kpi-warning">0</strong>
-            </div>
-          </div>
-
-          <!-- Table Toolbar: Search, Status Filter Pills, Export CSV -->
-          <div class="table-toolbar">
-            <div class="search-wrap">
-              <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="8"></circle>
-                <path d="m21 21-4.3-4.3"></path>
-              </svg>
-              <input
-                id="logs-search-input"
-                type="search"
-                placeholder="Search by title or attendee..."
-                aria-label="Search bookings by title or attendee"
-              />
-            </div>
-
-            <div class="toolbar-right">
-              <div class="filter-pills" role="group" aria-label="Filter bookings by status">
-                <button type="button" class="filter-pill active" data-status-filter="all">All</button>
-                <button type="button" class="filter-pill" data-status-filter="success">Confirmed</button>
-                <button type="button" class="filter-pill" data-status-filter="conflict">Slot Unavailable</button>
-              </div>
-
               <button id="export-csv-btn" class="btn btn-secondary btn-sm" type="button">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                   <polyline points="7 10 12 15 17 10"></polyline>
                   <line x1="12" x2="12" y1="15" y2="3"></line>
@@ -560,37 +370,71 @@
             </div>
           </div>
 
-          <div class="table-wrap">
-            <table class="logs-table">
-              <thead>
-                <tr>
-                  <th>Date &amp; Time</th>
-                  <th>Meeting Title</th>
-                  <th>Attendee</th>
-                  <th>Status</th>
-                  <th>Calendar</th>
-                  <th>Summary Doc</th>
-                  <th>Details</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="logs-tbody">
-                <tr class="empty-row">
-                  <td colspan="8">Loading your scheduled bookings...</td>
-                </tr>
-              </tbody>
-            </table>
+          <!-- Compact Inline Summary Strip -->
+          <div class="summary-strip" aria-label="Booking counts">
+            <div class="summary-item">
+              <span class="summary-label">Total</span>
+              <span id="kpi-total" class="summary-value mono">0</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Confirmed</span>
+              <span id="kpi-confirmed" class="summary-value mono">0</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Conflicts</span>
+              <span id="kpi-conflicts" class="summary-value mono">0</span>
+            </div>
+          </div>
+
+          <!-- Toolbar -->
+          <div class="bookings-toolbar">
+            <div class="search-wrap">
+              <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.3-4.3"></path>
+              </svg>
+              <input
+                id="logs-search-input"
+                type="search"
+                placeholder="Search title or email..."
+                aria-label="Search bookings by title or email"
+              />
+            </div>
+
+            <div class="segmented" role="group" aria-label="Filter bookings by status">
+              <button type="button" class="segmented-btn active" data-status-filter="all">All</button>
+              <button type="button" class="segmented-btn" data-status-filter="success">Confirmed</button>
+              <button type="button" class="segmented-btn" data-status-filter="conflict">Unavailable</button>
+            </div>
+          </div>
+
+          <!-- Border-Divided Table -->
+          <div class="table-shell">
+            <div class="table-wrap">
+              <table class="bookings-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Meeting</th>
+                    <th>Attendee</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="logs-tbody">
+                  <tr class="empty-row">
+                    <td colspan="5">Loading bookings...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
       </main>
 
-      <footer class="portal-footer">
-        <div class="footer-left">
-          <strong>SaaS Integration Hub</strong> &middot; Automated Enterprise Scheduling &amp; Document Orchestration &middot; Built by Amar Yasser, Abdallah Mohamed &amp; Abdelrahman Ahmed
-        </div>
-        <div class="footer-links">
-          <a href="https://github.com/aamaryas/saas-integration-hub" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
-        </div>
+      <footer class="workspace-footer">
+        <span>SaaS Integration Hub &middot; Amar Yasser, Abdallah Mohamed, Abdelrahman Ahmed</span>
+        <a href="https://github.com/aamaryas/saas-integration-hub" target="_blank" rel="noopener noreferrer">GitHub</a>
       </footer>
     </div>
   </div>
