@@ -1,6 +1,6 @@
 # SaaS Integration Hub — Enterprise Architecture & Engineering Report
 
-**Authors:** Amar Yasser, Abdallah Mohamed, Abdelrahman Ahmed  
+**Authors:** Amar Yasser, Abdallah Mohamed, Abdelrahman Ahmed, Yassin Salah  
 **Version:** 1.0  
 **Status:** Production Reference Architecture  
 **Live Production Portal:** https://saas-hub-cloud.vercel.app

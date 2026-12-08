@@ -2,7 +2,7 @@
 
 **Enterprise Workflow & Scheduling Cloud** — A production-grade, multi-SaaS automation platform that unifies scheduling requests, conflict-safe calendar booking, read-only document generation, audit logging, and email orchestration across **AWS Serverless**, **Vercel**, and **n8n Cloud**.
 
-Engineered by **Amar Yasser**, **Abdallah Mohamed**, and **Abdelrahman Ahmed**.  
+Engineered by **Amar Yasser**, **Abdallah Mohamed**, **Abdelrahman Ahmed**, and **Yassin Salah**.  
 **Live Production Portal:** https://saas-hub-cloud.vercel.app
 
 ---
@@ -141,3 +141,4 @@ node load-test.js --url <AWS_API_GATEWAY_ENDPOINT>/api/trigger --method POST --c
 - **Amar Yasser** ([@aamaryas](https://github.com/aamaryas))
 - **Abdallah Mohamed** ([@Abdallahabohegazy](https://github.com/Abdallahabohegazy))
 - **Abdelrahman Ahmed** ([@abodakhairat5](https://github.com/abodakhairat5))
+- **Yassin Salah**
