@@ -5,9 +5,9 @@ variable "aws_region" {
 }
 
 variable "aws_profile" {
-  description = "AWS CLI named profile"
+  description = "AWS CLI named profile (defaults to AWS_PROFILE environment variable when null)"
   type        = string
-  default     = "default"
+  default     = null
 }
 
 variable "project_prefix" {
