@@ -329,6 +329,13 @@
       .trim();
   }
 
+  function normalizeHostHandle(raw) {
+    const cleaned = String(raw || "").trim().toLowerCase();
+    if (!cleaned) return "";
+    const localPart = cleaned.includes("@") ? cleaned.split("@")[0] : cleaned;
+    return localPart.replace(/[^a-z0-9._-]+/g, "-");
+  }
+
   function toDateKey(date) {
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -955,9 +962,24 @@
   }
 
   async function loadServerLogs() {
+    if (isGuestMode) {
+      if (!guestHandle) {
+        allServerLogs = [];
+        userScopedLogs = [];
+        return;
+      }
+    } else if (!activeUser?.email) {
+      allServerLogs = [];
+      userScopedLogs = [];
+      return;
+    }
+
     if (refreshLogsBtn) refreshLogsBtn.disabled = true;
     try {
-      const res = await fetch(`${API_ENDPOINTS.logs}?limit=50`, { method: "GET" });
+      const scopeParam = isGuestMode
+        ? `host=${encodeURIComponent(normalizeHostHandle(guestHandle))}`
+        : `ownerEmail=${encodeURIComponent(activeUser.email.trim().toLowerCase())}`;
+      const res = await fetch(`${API_ENDPOINTS.logs}?limit=50&${scopeParam}`, { method: "GET" });
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
@@ -974,10 +996,7 @@
       renderTimeSlots(true);
 
       if (!isGuestMode) {
-        const userEmail = (activeUser?.email || "").trim().toLowerCase();
-        userScopedLogs = userEmail
-          ? allServerLogs.filter((item) => String(item.email || "").trim().toLowerCase() === userEmail)
-          : allServerLogs;
+        userScopedLogs = allServerLogs;
         updateSummaryStrip(userScopedLogs);
         renderFilteredLogs();
       }
@@ -1038,6 +1057,8 @@
       checkBackendHealth();
       loadServerLogs();
     } else {
+      allServerLogs = [];
+      userScopedLogs = [];
       portalShell.classList.add("hidden");
       authView.classList.remove("hidden");
     }
@@ -1059,7 +1080,7 @@
 
   if (navPublicLink) {
     navPublicLink.addEventListener("click", () => {
-      const emailPrefix = (activeUser?.email || "team").split("@")[0].toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
+      const emailPrefix = normalizeHostHandle(activeUser?.email || "team") || "team";
       const baseOrigin = window.location.origin.startsWith("http")
         ? window.location.origin
         : "https://saas-hub-cloud.vercel.app";
@@ -1236,6 +1257,13 @@
     }
     const endDate = new Date(startDate.getTime() + selectedDuration * 60 * 1000);
 
+    const bookingOwnerEmail = isGuestMode
+      ? (guestHandle.includes("@") ? guestHandle.trim().toLowerCase() : "")
+      : (activeUser?.email || "").trim().toLowerCase();
+    const bookingHostHandle = isGuestMode
+      ? normalizeHostHandle(guestHandle)
+      : normalizeHostHandle(activeUser?.email || reqEmail.value);
+
     const payload = {
       name: reqName.value.trim(),
       email: reqEmail.value.trim(),
@@ -1244,6 +1272,8 @@
       endTime: endDate.toISOString(),
       durationMinutes: selectedDuration,
       description: reqNotes.value.trim(),
+      ownerEmail: bookingOwnerEmail,
+      hostHandle: bookingHostHandle,
     };
 
     isSubmitting = true;
@@ -1297,6 +1327,8 @@
         eventTitle: payload.eventTitle,
         email: payload.email,
         name: payload.name,
+        ownerEmail: bookingOwnerEmail,
+        hostHandle: bookingHostHandle,
         description: payload.description,
         status: "success",
         calendarLink: latestBooking.calendarLink,

@@ -98,18 +98,43 @@ function createCloudStore(config) {
           })
         );
       },
-      async listLogs(limit = 50) {
-        const res = await docClient.send(
-          new ScanCommand({
-            TableName: config.dynamoTableName,
-            Limit: limit,
-          })
-        );
-        const items = res.Items || [];
-        items.sort((a, b) =>
+      async listLogs(limit = 50, filters = {}) {
+        const hasFilter = Boolean(filters.ownerEmail || filters.host);
+        if (!hasFilter) {
+          const res = await docClient.send(
+            new ScanCommand({
+              TableName: config.dynamoTableName,
+              Limit: limit,
+            })
+          );
+          const items = res.Items || [];
+          items.sort((a, b) =>
+            String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
+          );
+          return items.slice(0, limit);
+        }
+
+        const collected = [];
+        let exclusiveStartKey;
+        for (let page = 0; page < 5 && collected.length < 500; page += 1) {
+          const res = await docClient.send(
+            new ScanCommand({
+              TableName: config.dynamoTableName,
+              ...(exclusiveStartKey ? { ExclusiveStartKey: exclusiveStartKey } : {}),
+            })
+          );
+          if (Array.isArray(res.Items) && res.Items.length > 0) {
+            collected.push(...res.Items);
+          }
+          exclusiveStartKey = res.LastEvaluatedKey;
+          if (!exclusiveStartKey) break;
+        }
+
+        const scoped = collected.filter((item) => matchesScope(item, filters));
+        scoped.sort((a, b) =>
           String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
         );
-        return items.slice(0, limit);
+        return scoped.slice(0, limit);
       },
       async archivePayload(id, payload) {
         if (!config.s3BucketName) {
@@ -145,8 +170,12 @@ function createCloudStore(config) {
         memoryLogs.unshift(record);
       }
     },
-    async listLogs(limit = 50) {
-      return memoryLogs.slice(0, limit);
+    async listLogs(limit = 50, filters = {}) {
+      const hasFilter = Boolean(filters.ownerEmail || filters.host);
+      const source = hasFilter
+        ? memoryLogs.filter((item) => matchesScope(item, filters))
+        : memoryLogs;
+      return source.slice(0, limit);
     },
     async archivePayload(id, payload) {
       const key = `payloads/${Date.now()}-${id}.json`;
@@ -157,6 +186,39 @@ function createCloudStore(config) {
       };
     },
   };
+}
+
+function normalizeHostHandle(raw) {
+  const cleaned = String(raw || "").trim().toLowerCase();
+  if (!cleaned) return "";
+  const localPart = cleaned.includes("@") ? cleaned.split("@")[0] : cleaned;
+  return localPart.replace(/[^a-z0-9._-]+/g, "-");
+}
+
+function matchesScope(record, filters = {}) {
+  const ownerEmail = String(filters.ownerEmail || "").trim().toLowerCase();
+  const host = String(filters.host || "").trim().toLowerCase();
+  if (!ownerEmail && !host) {
+    return true;
+  }
+
+  const recOwner = String(record.ownerEmail || "").trim().toLowerCase();
+  const recHost = String(record.hostHandle || "").trim().toLowerCase();
+  const legacyEmail = String(record.email || "").trim().toLowerCase();
+  const effectiveOwner = recOwner || (!recHost ? legacyEmail : "");
+  const effectiveHost = recHost || normalizeHostHandle(effectiveOwner);
+
+  if (ownerEmail) {
+    if (effectiveOwner) {
+      return effectiveOwner === ownerEmail;
+    }
+    return Boolean(effectiveHost) && effectiveHost === normalizeHostHandle(ownerEmail);
+  }
+
+  if (host.includes("@")) {
+    return effectiveOwner === host || recHost === host;
+  }
+  return Boolean(effectiveHost) && effectiveHost === normalizeHostHandle(host);
 }
 
 function validateTriggerPayload(body) {
@@ -227,7 +289,24 @@ function createApp(options = {}) {
   app.get("/api/logs", async (req, res) => {
     try {
       const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
-      const logs = await store.listLogs(limit);
+      const ownerEmail = String(req.query.ownerEmail || req.query.userId || "")
+        .trim()
+        .toLowerCase();
+      const host = String(req.query.host || "").trim().toLowerCase();
+      const rawLogs = await store.listLogs(limit, { ownerEmail, host });
+
+      const logs =
+        host && !ownerEmail
+          ? rawLogs.map((item) => ({
+              id: item.id,
+              createdAt: item.createdAt,
+              startTime: item.startTime,
+              endTime: item.endTime,
+              status: item.status,
+              hostHandle: item.hostHandle || "",
+            }))
+          : rawLogs;
+
       res.status(200).json({ logs });
     } catch (err) {
       res.status(500).json({
@@ -260,6 +339,14 @@ function createApp(options = {}) {
         : "",
     };
 
+    const ownerEmail = String(req.body.ownerEmail || req.body.userId || "")
+      .trim()
+      .toLowerCase();
+    const rawHost = String(req.body.hostHandle || "").trim();
+    const hostHandle = rawHost
+      ? normalizeHostHandle(rawHost)
+      : normalizeHostHandle(ownerEmail || payload.email);
+
     const baseRecord = {
       id: requestId,
       createdAt: new Date(startedAt).toISOString(),
@@ -268,6 +355,8 @@ function createApp(options = {}) {
       eventTitle: payload.eventTitle,
       email: payload.email,
       name: payload.name,
+      ownerEmail,
+      hostHandle,
       status: "pending",
       calendarLink: "",
       fileLink: "",
@@ -281,6 +370,8 @@ function createApp(options = {}) {
         store.archivePayload(requestId, {
           requestId,
           receivedAt: baseRecord.createdAt,
+          ownerEmail,
+          hostHandle,
           payload,
         }),
         resolveWebhookUrl(config),
