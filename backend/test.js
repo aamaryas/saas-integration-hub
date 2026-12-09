@@ -79,6 +79,80 @@ describe("SaaS Integration Hub AWS Backend Proxy", () => {
     }
   });
 
+  it("rejects durations outside 5-480 minutes with 400", async () => {
+    const { server, baseUrl } = await startTestServer({
+      webhookUrl: "https://example.invalid/webhook",
+    });
+    try {
+      const baseMs = Date.now() + 24 * 3600_000;
+      const shortRes = await fetch(`${baseUrl}/api/trigger`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "Alex Rivera",
+          email: "alex@example.com",
+          eventTitle: "Too Short",
+          startTime: new Date(baseMs).toISOString(),
+          endTime: new Date(baseMs + 2 * 60_000).toISOString(),
+        }),
+      });
+      assert.equal(shortRes.status, 400);
+
+      const longRes = await fetch(`${baseUrl}/api/trigger`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "Alex Rivera",
+          email: "alex@example.com",
+          eventTitle: "Too Long",
+          startTime: new Date(baseMs).toISOString(),
+          endTime: new Date(baseMs + 600 * 60_000).toISOString(),
+        }),
+      });
+      assert.equal(longRes.status, 400);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("accepts any 24-hour start time (e.g. 22:15) with custom 45m duration", async () => {
+    const mockFetch = async () =>
+      new Response(
+        JSON.stringify({
+          status: "success",
+          calendarLink: "https://calendar.google.com/event?eid=late123",
+          fileLink: "https://drive.google.com/file/d/late456/view",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+
+    const { server, baseUrl } = await startTestServer({
+      webhookUrl: "https://workflows.example.internal/webhook/saas-hub-trigger",
+      fetchImpl: mockFetch,
+    });
+
+    try {
+      const d = new Date(Date.now() + 48 * 3600_000);
+      d.setUTCHours(22, 15, 0, 0);
+      const res = await fetch(`${baseUrl}/api/trigger`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "Alex Rivera",
+          email: "alex@example.com",
+          eventTitle: "Late Night Sync",
+          startTime: d.toISOString(),
+          endTime: new Date(d.getTime() + 45 * 60_000).toISOString(),
+        }),
+      });
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.status, "success");
+    } finally {
+      server.close();
+    }
+  });
+
   it("propagates 409 conflict when calendar slot is already booked", async () => {
     const mockFetch = async () =>
       new Response(

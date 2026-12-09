@@ -34,7 +34,7 @@
     },
   };
 
-  const TIME_SLOT_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17];
+  const QUICK_SLOT_MINUTES = Array.from({ length: 48 }, (_, i) => i * 30);
   const PRESET_TITLES = new Set(Object.values(PRESETS).map((p) => p.title));
   const PRESET_NOTES = new Set(Object.values(PRESETS).map((p) => p.notes));
 
@@ -207,7 +207,13 @@
   const calDays = document.getElementById("cal-days");
   const selectedDateLabel = document.getElementById("selected-date-label");
   const timezoneText = document.getElementById("timezone-text");
+  const meetingRangeDisplay = document.getElementById("meeting-range-display");
+  const customTimeInput = document.getElementById("custom-time-input");
+  const slotValidationMsg = document.getElementById("slot-validation-msg");
   const timeSlotsList = document.getElementById("time-slots-list");
+  const customDurationRow = document.getElementById("custom-duration-row");
+  const customDurationInput = document.getElementById("custom-duration-input");
+  const durationFormatted = document.getElementById("duration-formatted");
 
   const refreshLogsBtn = document.getElementById("refresh-logs-btn");
   const exportCsvBtn = document.getElementById("export-csv-btn");
@@ -229,11 +235,12 @@
   let authMode = "login";
   let isSubmitting = false;
   let activeUser = null;
+  let selectedPresetKey = "strategy-session";
   let selectedDuration = 60;
   let selectedDate = new Date(todayInit);
   let viewYear = selectedDate.getFullYear();
   let viewMonth = selectedDate.getMonth();
-  let selectedHour = null;
+  let selectedTimeMinutes = null;
   let allServerLogs = [];
   let userScopedLogs = [];
   let currentFilteredLogs = [];
@@ -329,29 +336,76 @@
     return `${y}-${m}-${d}`;
   }
 
-  function formatSlotHour(hour24) {
-    return `${String(hour24).padStart(2, "0")}:00`;
+  function isValidDuration(mins) {
+    return Number.isFinite(mins) && mins >= 5 && mins <= 480;
   }
 
-  function getSlotStartMs(date, hour24) {
+  function formatDuration(mins) {
+    const clean = Math.round(Number(mins) || 0);
+    if (clean < 60) return `${clean}m`;
+    const hours = Math.floor(clean / 60);
+    const rem = clean % 60;
+    return rem === 0 ? `${hours}h` : `${hours}h ${rem}m`;
+  }
+
+  function formatMinutesToHHMM(totalMinutes) {
+    const normalized = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+    const h = Math.floor(normalized / 60);
+    const m = normalized % 60;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  }
+
+  function parseHHMMToMinutes(val) {
+    if (typeof val !== "string") return null;
+    const match = /^(\d{1,2}):(\d{2})$/.exec(val.trim());
+    if (!match) return null;
+    const h = Number(match[1]);
+    const m = Number(match[2]);
+    if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+    return h * 60 + m;
+  }
+
+  function getSlotStartMs(date, totalMinutes) {
+    const normalized = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+    const hour24 = Math.floor(normalized / 60);
+    const minute = normalized % 60;
     return new Date(
       date.getFullYear(),
       date.getMonth(),
       date.getDate(),
       hour24,
-      0,
+      minute,
       0,
       0
     ).getTime();
   }
 
-  function isSlotInPast(date, hour24) {
-    return getSlotStartMs(date, hour24) <= Date.now() + 5 * 60 * 1000;
+  function formatMeetingRange(date, startMinutes, durationMinutes) {
+    const durLabel = isValidDuration(durationMinutes) ? formatDuration(durationMinutes) : "Invalid";
+    if (startMinutes === null || !Number.isFinite(startMinutes)) {
+      return `Select time · ${durLabel}`;
+    }
+    const startStr = formatMinutesToHHMM(startMinutes);
+    if (!isValidDuration(durationMinutes)) {
+      return `${startStr} · ${durLabel}`;
+    }
+    const startMs = getSlotStartMs(date, startMinutes);
+    const endDate = new Date(startMs + durationMinutes * 60 * 1000);
+    const endStr = `${String(endDate.getHours()).padStart(2, "0")}:${String(endDate.getMinutes()).padStart(2, "0")}`;
+    const nextDay = toDateKey(endDate) !== toDateKey(date) ? " (+1d)" : "";
+    return `${startStr} – ${endStr}${nextDay} · ${durLabel}`;
   }
 
-  function isSlotBooked(date, hour24, durationMinutes) {
-    const slotStartMs = getSlotStartMs(date, hour24);
-    const slotEndMs = slotStartMs + Number(durationMinutes || 60) * 60 * 1000;
+  function isSlotInPast(date, totalMinutes) {
+    if (totalMinutes === null || !Number.isFinite(totalMinutes)) return true;
+    return getSlotStartMs(date, totalMinutes) <= Date.now() + 5 * 60 * 1000;
+  }
+
+  function isSlotBooked(date, totalMinutes, durationMinutes) {
+    if (totalMinutes === null || !Number.isFinite(totalMinutes)) return false;
+    const safeDur = isValidDuration(durationMinutes) ? durationMinutes : 60;
+    const slotStartMs = getSlotStartMs(date, totalMinutes);
+    const slotEndMs = slotStartMs + safeDur * 60 * 1000;
 
     for (const log of allServerLogs) {
       if (log.status !== "success") continue;
@@ -370,10 +424,14 @@
     return false;
   }
 
-  function findFirstAvailableHour(date, durationMinutes) {
-    for (const hour of TIME_SLOT_HOURS) {
-      if (!isSlotInPast(date, hour) && !isSlotBooked(date, hour, durationMinutes)) {
-        return hour;
+  function findFirstAvailableSlot(date, durationMinutes) {
+    const orderedSlots = [
+      ...QUICK_SLOT_MINUTES.filter((m) => m >= 540),
+      ...QUICK_SLOT_MINUTES.filter((m) => m < 540),
+    ];
+    for (const slotMin of orderedSlots) {
+      if (!isSlotInPast(date, slotMin) && !isSlotBooked(date, slotMin, durationMinutes)) {
+        return slotMin;
       }
     }
     return null;
@@ -388,30 +446,65 @@
       base.setTime(todayFloor.getTime());
     }
 
+    const searchDur = isValidDuration(selectedDuration) ? selectedDuration : 60;
     for (let offset = 0; offset < 60; offset += 1) {
       const candidate = new Date(base);
       candidate.setDate(base.getDate() + offset);
-      const openHour = findFirstAvailableHour(candidate, selectedDuration);
-      if (openHour !== null) {
+      const openMin = findFirstAvailableSlot(candidate, searchDur);
+      if (openMin !== null) {
         selectedDate = candidate;
         viewYear = candidate.getFullYear();
         viewMonth = candidate.getMonth();
-        selectedHour = openHour;
+        selectedTimeMinutes = openMin;
         return true;
       }
     }
 
-    selectedHour = null;
+    selectedTimeMinutes = null;
     return false;
+  }
+
+  function syncTimeControlsAndValidation() {
+    if (meetingRangeDisplay) {
+      meetingRangeDisplay.textContent = formatMeetingRange(
+        selectedDate,
+        selectedTimeMinutes,
+        selectedDuration
+      );
+    }
+    if (customTimeInput && selectedTimeMinutes !== null && document.activeElement !== customTimeInput) {
+      customTimeInput.value = formatMinutesToHHMM(selectedTimeMinutes);
+    }
+    if (!slotValidationMsg) return;
+
+    let warning = "";
+    if (!isValidDuration(selectedDuration)) {
+      warning = "Duration must be between 5 and 480 minutes.";
+    } else if (selectedTimeMinutes === null) {
+      warning = "Select a valid start time (00:00–23:59).";
+    } else if (isSlotInPast(selectedDate, selectedTimeMinutes)) {
+      warning = "Selected time is in the past. Please choose a future time.";
+    } else if (isSlotBooked(selectedDate, selectedTimeMinutes, selectedDuration)) {
+      warning = "This time range overlaps a confirmed booking.";
+    }
+
+    if (warning) {
+      slotValidationMsg.textContent = warning;
+      slotValidationMsg.classList.remove("hidden");
+    } else {
+      slotValidationMsg.textContent = "";
+      slotValidationMsg.classList.add("hidden");
+    }
   }
 
   function updateSubmitState() {
     if (!submitRequestBtn) return;
     const valid =
       !isSubmitting &&
-      selectedHour !== null &&
-      !isSlotInPast(selectedDate, selectedHour) &&
-      !isSlotBooked(selectedDate, selectedHour, selectedDuration);
+      isValidDuration(selectedDuration) &&
+      selectedTimeMinutes !== null &&
+      !isSlotInPast(selectedDate, selectedTimeMinutes) &&
+      !isSlotBooked(selectedDate, selectedTimeMinutes, selectedDuration);
     submitRequestBtn.disabled = !valid;
   }
 
@@ -454,16 +547,23 @@
       } else {
         btn.addEventListener("click", () => {
           selectedDate = cellDate;
-          selectedHour = findFirstAvailableHour(selectedDate, selectedDuration);
+          const durForCheck = isValidDuration(selectedDuration) ? selectedDuration : 60;
+          if (
+            selectedTimeMinutes === null ||
+            isSlotInPast(selectedDate, selectedTimeMinutes) ||
+            isSlotBooked(selectedDate, selectedTimeMinutes, durForCheck)
+          ) {
+            selectedTimeMinutes = findFirstAvailableSlot(selectedDate, durForCheck);
+          }
           renderCalendar();
-          renderTimeSlots();
+          renderTimeSlots(true);
         });
       }
       calDays.appendChild(btn);
     }
   }
 
-  function renderTimeSlots() {
+  function renderTimeSlots(scrollToSelected = false) {
     if (!timeSlotsList || !selectedDateLabel) return;
     selectedDateLabel.textContent = selectedDate.toLocaleDateString(undefined, {
       weekday: "short",
@@ -471,26 +571,26 @@
       day: "numeric",
     });
 
-    if (
-      selectedHour === null ||
-      isSlotInPast(selectedDate, selectedHour) ||
-      isSlotBooked(selectedDate, selectedHour, selectedDuration)
-    ) {
-      selectedHour = findFirstAvailableHour(selectedDate, selectedDuration);
+    if (selectedTimeMinutes === null) {
+      selectedTimeMinutes = findFirstAvailableSlot(
+        selectedDate,
+        isValidDuration(selectedDuration) ? selectedDuration : 60
+      );
     }
 
     timeSlotsList.innerHTML = "";
-    for (const hour of TIME_SLOT_HOURS) {
-      const isBooked = isSlotBooked(selectedDate, hour, selectedDuration);
-      const isPast = isSlotInPast(selectedDate, hour);
+    let selectedBtnEl = null;
+    for (const slotMin of QUICK_SLOT_MINUTES) {
+      const isBooked = isSlotBooked(selectedDate, slotMin, selectedDuration);
+      const isPast = isSlotInPast(selectedDate, slotMin);
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "slot-btn";
       btn.setAttribute("role", "radio");
-      btn.setAttribute("aria-checked", String(selectedHour === hour && !isBooked && !isPast));
+      btn.setAttribute("aria-checked", String(selectedTimeMinutes === slotMin && !isBooked && !isPast));
 
       const labelSpan = document.createElement("span");
-      labelSpan.textContent = formatSlotHour(hour);
+      labelSpan.textContent = formatMinutesToHHMM(slotMin);
       btn.appendChild(labelSpan);
 
       if (isBooked) {
@@ -503,26 +603,51 @@
       } else if (isPast) {
         btn.disabled = true;
       } else {
-        if (selectedHour === hour) btn.classList.add("is-selected");
+        if (selectedTimeMinutes === slotMin) {
+          btn.classList.add("is-selected");
+          selectedBtnEl = btn;
+        }
         btn.addEventListener("click", () => {
-          selectedHour = hour;
-          renderTimeSlots();
+          selectedTimeMinutes = slotMin;
+          renderTimeSlots(false);
         });
       }
 
       timeSlotsList.appendChild(btn);
     }
 
+    if (scrollToSelected && selectedBtnEl) {
+      selectedBtnEl.scrollIntoView({ block: "nearest" });
+    }
+
+    syncTimeControlsAndValidation();
     updateSubmitState();
   }
 
   function selectPreset(presetKey, forceFill = false) {
-    const preset = PRESETS[presetKey];
-    if (!preset) return;
-    selectedDuration = preset.duration;
+    selectedPresetKey = presetKey;
     presetBtns.forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.preset === presetKey);
     });
+
+    if (presetKey === "custom") {
+      if (customDurationRow) customDurationRow.classList.remove("hidden");
+      const rawCustom = customDurationInput ? Number(customDurationInput.value) : 45;
+      selectedDuration = isValidDuration(rawCustom) ? Math.round(rawCustom) : 45;
+      if (customDurationInput && !isValidDuration(rawCustom)) {
+        customDurationInput.value = "45";
+      }
+      if (durationFormatted) {
+        durationFormatted.textContent = formatDuration(selectedDuration);
+      }
+      renderTimeSlots(false);
+      return;
+    }
+
+    if (customDurationRow) customDurationRow.classList.add("hidden");
+    const preset = PRESETS[presetKey];
+    if (!preset) return;
+    selectedDuration = preset.duration;
 
     const currentTitle = reqTitle.value.trim();
     if (forceFill || !currentTitle || PRESET_TITLES.has(currentTitle)) {
@@ -534,7 +659,7 @@
       reqNotes.value = preset.notes;
     }
 
-    renderTimeSlots();
+    renderTimeSlots(false);
   }
 
   function switchView(viewName) {
@@ -839,14 +964,14 @@
       const data = await res.json();
       allServerLogs = data.logs || [];
       if (
-        selectedHour === null ||
-        isSlotInPast(selectedDate, selectedHour) ||
-        isSlotBooked(selectedDate, selectedHour, selectedDuration)
+        selectedTimeMinutes === null ||
+        isSlotInPast(selectedDate, selectedTimeMinutes) ||
+        isSlotBooked(selectedDate, selectedTimeMinutes, selectedDuration)
       ) {
         selectNextAvailableSlot(selectedDate);
         renderCalendar();
       }
-      renderTimeSlots();
+      renderTimeSlots(true);
 
       if (!isGuestMode) {
         const userEmail = (activeUser?.email || "").trim().toLowerCase();
@@ -992,6 +1117,35 @@
     });
   });
 
+  if (customDurationInput) {
+    customDurationInput.addEventListener("input", () => {
+      const val = Number(customDurationInput.value);
+      selectedPresetKey = "custom";
+      if (isValidDuration(val)) {
+        selectedDuration = Math.round(val);
+        if (durationFormatted) {
+          durationFormatted.textContent = formatDuration(selectedDuration);
+        }
+      } else {
+        selectedDuration = NaN;
+        if (durationFormatted) {
+          durationFormatted.textContent = "5–480m";
+        }
+      }
+      renderTimeSlots(false);
+    });
+  }
+
+  if (customTimeInput) {
+    const handleCustomTime = () => {
+      const parsed = parseHHMMToMinutes(customTimeInput.value);
+      selectedTimeMinutes = parsed;
+      renderTimeSlots(parsed !== null && parsed % 30 === 0);
+    };
+    customTimeInput.addEventListener("input", handleCustomTime);
+    customTimeInput.addEventListener("change", handleCustomTime);
+  }
+
   if (logsSearchInput) {
     logsSearchInput.addEventListener("input", () => {
       searchQuery = logsSearchInput.value;
@@ -1040,10 +1194,11 @@
 
   resetFormBtn.addEventListener("click", () => {
     hubForm.reset();
+    if (customDurationInput) customDurationInput.value = "45";
     selectPreset("strategy-session", true);
     selectNextAvailableSlot(new Date());
     renderCalendar();
-    renderTimeSlots();
+    renderTimeSlots(true);
     formFeedback.classList.add("hidden");
   });
 
@@ -1057,28 +1212,26 @@
       return;
     }
 
-    if (
-      selectedHour === null ||
-      isSlotInPast(selectedDate, selectedHour) ||
-      isSlotBooked(selectedDate, selectedHour, selectedDuration)
-    ) {
-      showFormFeedback("Please select a future time slot.", "danger");
+    if (!isValidDuration(selectedDuration)) {
+      showFormFeedback("Duration must be between 5 and 480 minutes.", "danger");
       updateSubmitState();
       return;
     }
 
-    const startDate = new Date(
-      selectedDate.getFullYear(),
-      selectedDate.getMonth(),
-      selectedDate.getDate(),
-      selectedHour,
-      0,
-      0,
-      0
-    );
+    if (
+      selectedTimeMinutes === null ||
+      isSlotInPast(selectedDate, selectedTimeMinutes) ||
+      isSlotBooked(selectedDate, selectedTimeMinutes, selectedDuration)
+    ) {
+      showFormFeedback("Please select an available future time slot.", "danger");
+      updateSubmitState();
+      return;
+    }
+
+    const startDate = new Date(getSlotStartMs(selectedDate, selectedTimeMinutes));
     if (startDate.getTime() <= Date.now() + 5 * 60 * 1000) {
       showFormFeedback("Please select a future time slot.", "danger");
-      renderTimeSlots();
+      renderTimeSlots(false);
       return;
     }
     const endDate = new Date(startDate.getTime() + selectedDuration * 60 * 1000);
@@ -1089,6 +1242,7 @@
       eventTitle: reqTitle.value.trim(),
       startTime: startDate.toISOString(),
       endTime: endDate.toISOString(),
+      durationMinutes: selectedDuration,
       description: reqNotes.value.trim(),
     };
 
@@ -1134,7 +1288,7 @@
         fileLink: data.fileLink || "",
       };
 
-      const bookedHour = selectedHour;
+      const bookedStartMinutes = selectedTimeMinutes;
       allServerLogs.unshift({
         id: latestBooking.id,
         createdAt: new Date().toISOString(),
@@ -1151,14 +1305,14 @@
 
       confirmTitle.textContent = payload.eventTitle;
       confirmId.textContent = latestBooking.id;
-      confirmMeta.textContent = `${startDate.toLocaleDateString()} · ${formatSlotHour(bookedHour)} · ${selectedDuration}m · ${payload.email}`;
+      confirmMeta.textContent = `${startDate.toLocaleDateString()} · ${formatMeetingRange(startDate, bookedStartMinutes, selectedDuration)} · ${payload.email}`;
       confirmCalendarLink.href = latestBooking.calendarLink || "#";
       confirmDriveLink.href = latestBooking.fileLink || "#";
       confirmationCard.classList.remove("hidden");
 
       selectNextAvailableSlot(selectedDate);
       renderCalendar();
-      renderTimeSlots();
+      renderTimeSlots(true);
 
       showFormFeedback("Meeting scheduled and confirmation dispatched.", "success");
       loadServerLogs();

@@ -223,15 +223,63 @@ textarea:focus-visible {
   gap: 2px;
 }
 
-.segmented-3 {
+.segmented-4 {
   display: flex;
   width: 100%;
+  flex-wrap: nowrap;
 }
 
-.segmented-3 .segmented-btn {
+.segmented-4 .segmented-btn {
   flex: 1 1 auto;
-  padding: 0 0.45rem;
+  padding: 0 0.35rem;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.custom-duration-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-top: 0.45rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+}
+
+.custom-duration-label {
   font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.custom-duration-control {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.custom-duration-control input[type="number"] {
+  width: 72px;
+  height: 30px;
+  padding: 0 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.duration-formatted {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  min-width: 44px;
+  text-align: right;
 }
 
 .segmented-btn {
@@ -673,7 +721,7 @@ textarea:focus-visible {
 /* Unified 3-Pane Booking Shell */
 .booking-shell {
   display: grid;
-  grid-template-columns: minmax(340px, 1.38fr) minmax(250px, 1fr) minmax(175px, 0.78fr);
+  grid-template-columns: minmax(350px, 1.42fr) minmax(245px, 1fr) minmax(195px, 0.85fr);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -798,11 +846,66 @@ textarea:focus-visible {
   color: var(--text-muted);
 }
 
+.meeting-range-pill {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.38rem 0.55rem;
+  margin-top: 0.25rem;
+}
+
+.custom-time-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  margin-top: 0.25rem;
+}
+
+.custom-time-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.custom-time-row input[type="time"] {
+  width: 100%;
+  height: 34px;
+  padding: 0 0.55rem;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color-scheme: light;
+}
+
+[data-theme="dark"] .custom-time-row input[type="time"] {
+  color-scheme: dark;
+}
+
+.slot-inline-warning {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--amber);
+  background: var(--amber-bg);
+  border: 1px solid var(--amber-border);
+  border-radius: var(--radius-sm);
+  padding: 0.4rem 0.55rem;
+  margin: 0.15rem 0 0;
+}
+
 .time-slots-list {
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
-  max-height: 400px;
+  max-height: 265px;
   overflow-y: auto;
   padding-right: 2px;
 }
@@ -1109,7 +1212,7 @@ textarea:focus-visible {
     grid-template-columns: 1fr;
   }
 
-  .segmented-3 {
+  .segmented-4 {
     flex-direction: column;
   }
 

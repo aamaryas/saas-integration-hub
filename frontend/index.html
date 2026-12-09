@@ -268,10 +268,26 @@
             <div class="pane pane-details">
               <div class="field-group">
                 <span class="field-label">Duration</span>
-                <div id="preset-group" class="segmented segmented-3" role="group" aria-label="Meeting presets">
+                <div id="preset-group" class="segmented segmented-4" role="group" aria-label="Meeting presets">
                   <button type="button" class="segmented-btn" data-preset="quick-sync">15m Quick Sync</button>
                   <button type="button" class="segmented-btn" data-preset="product-demo">30m Product Demo</button>
                   <button type="button" class="segmented-btn active" data-preset="strategy-session">60m Strategy</button>
+                  <button type="button" class="segmented-btn" data-preset="custom">Custom</button>
+                </div>
+                <div id="custom-duration-row" class="custom-duration-row hidden">
+                  <label for="custom-duration-input" class="custom-duration-label">Minutes (5–480)</label>
+                  <div class="custom-duration-control">
+                    <input
+                      id="custom-duration-input"
+                      type="number"
+                      min="5"
+                      max="480"
+                      step="5"
+                      value="45"
+                      aria-label="Custom duration in minutes"
+                    />
+                    <span id="duration-formatted" class="duration-formatted mono">45m</span>
+                  </div>
                 </div>
               </div>
 
@@ -340,6 +356,17 @@
                 <strong id="selected-date-label" class="slots-date">Tomorrow</strong>
                 <span id="timezone-text" class="timezone-mono mono">UTC</span>
               </div>
+              <div id="meeting-range-display" class="meeting-range-pill mono">10:00 – 11:00 · 1h</div>
+              <div class="custom-time-row">
+                <label for="custom-time-input" class="custom-time-label">Start time (24h)</label>
+                <input
+                  id="custom-time-input"
+                  type="time"
+                  value="10:00"
+                  aria-label="Custom start time"
+                />
+              </div>
+              <p id="slot-validation-msg" class="slot-inline-warning hidden" role="status"></p>
               <div id="time-slots-list" class="time-slots-list" role="radiogroup" aria-label="Time slots"></div>
             </div>
           </div>

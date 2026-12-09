@@ -180,6 +180,10 @@ function validateTriggerPayload(body) {
   if (endMs <= startMs) {
     return "endTime must be after startTime.";
   }
+  const durationMinutes = (endMs - startMs) / 60_000;
+  if (durationMinutes < 5 || durationMinutes > 480) {
+    return "Meeting duration must be between 5 and 480 minutes.";
+  }
   return null;
 }
 
